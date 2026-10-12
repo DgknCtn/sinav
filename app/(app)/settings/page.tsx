@@ -1,0 +1,72 @@
+import type { Metadata } from "next";
+import { FileJsonIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/app/page-header";
+import { DeleteAllDataForm, ProfileForm } from "@/components/settings/settings-forms";
+import { requireProfile } from "@/lib/auth/session";
+
+export const metadata: Metadata = { title: "Ayarlar" };
+
+export default async function SettingsPage() {
+  const { supabase, profile, email } = await requireProfile();
+  const [{ count: examCount }, { count: docCount }] = await Promise.all([
+    supabase.from("exams").select("id", { count: "exact", head: true }).eq("student_profile_id", profile.id),
+    supabase.from("uploaded_documents").select("id", { count: "exact", head: true }).eq("student_profile_id", profile.id),
+  ]);
+
+  return (
+    <>
+      <PageHeader title="Ayarlar" description={email ? `Oturum: ${email}` : undefined} />
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Öğrenci profili</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ProfileForm profile={profile} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Veri ve gizlilik</CardTitle>
+            <CardDescription>
+              {examCount ?? 0} sınav kaydı ve {docCount ?? 0} PDF dosyası saklanıyor.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+              <li>Veriler yalnızca bu hesapla görüntülenebilir; herkese açık profil veya paylaşım yoktur.</li>
+              <li>PDF dosyaları özel depolamada tutulur ve yalnızca 60 saniyelik imzalı bağlantılarla indirilir.</li>
+              <li>PDF içeriği yalnızca bu uygulamanın sunucusunda okunur; üçüncü taraf servislere gönderilmez.</li>
+              <li>
+                İçe aktarma sırasında oluşan ara ayrıştırma sonuçları, sınav onaylandıktan 30 gün sonra bir sonraki yüklemede
+                otomatik temizlenir.
+              </li>
+              <li>Bir sınavı silerken ilişkili PDF&apos;in de silinip silinmeyeceğini seçebilirsiniz.</li>
+              <li>Uygulama kayıtlarında PDF metni, parola veya öğrenci adı tutulmaz.</li>
+            </ul>
+            <a href="/api/export" className={buttonVariants({ variant: "outline" })}>
+              <FileJsonIcon aria-hidden /> Tüm verilerimi indir (JSON)
+            </a>
+          </CardContent>
+        </Card>
+
+        <Card className="ring-destructive/30">
+          <CardHeader>
+            <CardTitle className="text-destructive">Tüm verileri sil</CardTitle>
+            <CardDescription>
+              Profil, sınavlar, ders ve soru sonuçları, konular, hedefler, öneriler, içe aktarma kayıtları ve tüm PDF dosyaları
+              kalıcı olarak silinir. Bu işlem geri alınamaz. Giriş hesabının kendisinin kapatılması için yöneticinin Supabase
+              panelinden kullanıcıyı silmesi gerekir (bkz. docs/veri-yonetimi.md).
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DeleteAllDataForm />
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}

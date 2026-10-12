@@ -1,0 +1,41 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import type { FormState } from "@/lib/auth/actions";
+import { requireProfile } from "@/lib/auth/session";
+import { deleteAllData } from "./service";
+
+const profileSchema = z.object({
+  display_name: z.string().trim().min(1, "Görünen ad gerekli.").max(80),
+  exam_year: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isInteger(v) && v >= 2020 && v <= 2100), { message: "Geçerli bir yıl girin." }),
+  institution_name: z.string().trim().max(120).transform((v) => v || null),
+  class_name: z.string().trim().max(120).transform((v) => v || null),
+});
+
+export async function updateProfileAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = profileSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { supabase, profile } = await requireProfile();
+  const { error } = await supabase.from("student_profiles").update(parsed.data).eq("id", profile.id);
+  if (error) return { error: "Profil güncellenemedi." };
+  revalidatePath("/", "layout");
+  return { message: "Profil güncellendi." };
+}
+
+export async function deleteAllDataAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (formData.get("confirm") !== "SİL") return { error: "Onaylamak için kutuya büyük harflerle SİL yazın." };
+  const { supabase, userId, profile } = await requireProfile();
+  try {
+    await deleteAllData({ supabase, userId, profileId: profile.id });
+  } catch {
+    return { error: "Veriler silinemedi; hiçbir veri kaybolmadı. Lütfen tekrar deneyin." };
+  }
+  revalidatePath("/", "layout");
+  redirect("/setup");
+}

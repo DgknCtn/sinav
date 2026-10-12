@@ -57,7 +57,7 @@ function NavList({ onNavigate, vertical, pathname }: NavProps & { pathname: stri
 
 export function DesktopNav() {
   return (
-    <nav aria-label="Ana menü" className="hidden lg:block">
+    <nav aria-label="Ana menü" className="hidden xl:block">
       <NavLinks />
     </nav>
   );
@@ -69,7 +69,7 @@ export function MobileNav() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         render={
-          <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Menüyü aç" />
+          <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Menüyü aç" />
         }
       >
         <MenuIcon />
