@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
-export const MAX_PDF_BYTES = 15 * 1024 * 1024;
+// PRD 15 MB varsaydı; gerçek Edesis raporu ~120 KB ve Vercel istek gövdesi 4,5 MB ile sınırlı.
+export const MAX_PDF_BYTES = 4 * 1024 * 1024;
 
 export type FileCheck =
   | { ok: true; checksum: string }
@@ -10,7 +11,7 @@ export type FileCheck =
 export function checkPdfBytes(bytes: Uint8Array): FileCheck {
   if (bytes.byteLength === 0) return { ok: false, code: "empty", message: "Dosya boş." };
   if (bytes.byteLength > MAX_PDF_BYTES) {
-    return { ok: false, code: "too_large", message: "Dosya 15 MB sınırını aşıyor." };
+    return { ok: false, code: "too_large", message: "Dosya 4 MB sınırını aşıyor." };
   }
   const head = new TextDecoder("latin1").decode(bytes.subarray(0, 1024));
   if (!head.includes("%PDF-")) {

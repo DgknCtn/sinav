@@ -17,8 +17,8 @@ describe("dosya doğrulama", () => {
       code: "encrypted",
     });
   });
-  it("15 MB sınırı", () => {
-    expect(checkPdfBytes(new Uint8Array(15 * 1024 * 1024 + 1))).toMatchObject({ ok: false, code: "too_large" });
+  it("4 MB sınırı", () => {
+    expect(checkPdfBytes(new Uint8Array(4 * 1024 * 1024 + 1))).toMatchObject({ ok: false, code: "too_large" });
   });
   it("geçerli başlık → checksum", () => {
     const r = checkPdfBytes(enc("%PDF-1.4\n"));

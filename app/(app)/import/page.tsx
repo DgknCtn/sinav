@@ -1,15 +1,53 @@
 import type { Metadata } from "next";
-import { FileUpIcon } from "lucide-react";
-import { EmptyState } from "@/components/app/empty-state";
+import { KeyboardIcon } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
+import { UploadForm } from "@/components/import/upload-form";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { startManualImportAction } from "@/lib/import/actions";
 
 export const metadata: Metadata = { title: "Yeni Sınav Ekle" };
 
-export default function Page() {
+export default function ImportPage() {
   return (
     <>
-      <PageHeader title="Yeni Sınav Ekle" />
-      <EmptyState icon={FileUpIcon} title="Hazırlanıyor" description="PDF yükleme ve doğrulama ekranı Aşama 3'te eklenecek." />
+      <PageHeader
+        title="Yeni Sınav Ekle"
+        description="Edesis'ten indirdiğiniz sonuç PDF'ini yükleyin; çıkarılan değerleri kaydetmeden önce kontrol edeceksiniz."
+      />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Card>
+          <CardHeader>
+            <CardTitle>PDF yükle</CardTitle>
+            <CardDescription>
+              Dosya içeriği yalnızca bu uygulamanın sunucusunda okunur, üçüncü taraf servislere gönderilmez.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <UploadForm />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <KeyboardIcon className="size-4" aria-hidden /> Elle giriş
+            </CardTitle>
+            <CardDescription>
+              PDF okunamıyorsa ya da AYT raporu henüz desteklenmiyorsa sonuçları elle girebilirsiniz.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <form action={startManualImportAction}>
+              <input type="hidden" name="exam_type" value="TYT" />
+              <Button type="submit" variant="outline">TYT gir</Button>
+            </form>
+            <form action={startManualImportAction}>
+              <input type="hidden" name="exam_type" value="AYT" />
+              <Button type="submit" variant="outline">AYT gir</Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </>
   );
 }
