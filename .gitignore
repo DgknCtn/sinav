@@ -39,3 +39,15 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+!.env.example
+
+# private exam PDFs (personal data)
+/tests/fixtures/private/
+*.pdf
+
+# supabase local
+/supabase/.temp/
+/supabase/.branches/
+
+# claude local
+/.claude/
