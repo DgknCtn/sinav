@@ -1,13 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { AlertTriangleIcon, CheckCircle2Icon, ExternalLinkIcon, InfoIcon, Loader2Icon, XCircleIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { updateExamAction } from "@/lib/exams/actions";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cancelImportAction, confirmImportAction, type ConfirmActionState } from "@/lib/import/actions";
 import { recalcManual } from "@/lib/import/manual";
@@ -21,7 +24,10 @@ import { cn } from "@/lib/utils";
 import { NumInput } from "./num-input";
 
 type Props = {
-  importId: string;
+  /** import: içe aktarma onayı · edit: kayıtlı sınavın düzeltilmesi */
+  mode?: "import" | "edit";
+  importId?: string;
+  examId?: string;
   sourceKind: "pdf" | "manual";
   initialDraft: ExamDraft;
   confidence: Record<string, Confidence>;
@@ -39,8 +45,10 @@ const COUNT_FIELDS = [
 ] as const;
 
 export function ImportReview(props: Props) {
-  const { importId, sourceKind, confidence, parserWarnings, duplicates, pdfUrl, filename } = props;
+  const { importId, examId, sourceKind, confidence, parserWarnings, duplicates, pdfUrl, filename } = props;
+  const editing = props.mode === "edit";
   const manual = sourceKind === "manual";
+  const [reason, setReason] = useState("");
   const [draft, setDraft] = useState<ExamDraft>(props.initialDraft);
   const [historyRows, setHistoryRows] = useState<number[]>(() =>
     props.initialDraft.history
@@ -56,7 +64,7 @@ export function ImportReview(props: Props) {
   const errors = issues.filter((i) => i.level === "error");
   const warnings = issues.filter((i) => i.level === "warning");
   const issueAt = (path: string) => issues.find((i) => i.path === path || i.path.startsWith(`${path}.`));
-  const hasDuplicate = Boolean(duplicates && (duplicates.likely.length || duplicates.sameFile.length));
+  const hasDuplicate = !editing && Boolean(duplicates && (duplicates.likely.length || duplicates.sameFile.length));
   const needsConsent = hasDuplicate && !upgrade && !allowDuplicate;
 
   function update(fn: (d: ExamDraft) => ExamDraft) {
@@ -99,8 +107,12 @@ export function ImportReview(props: Props) {
 
   function save() {
     startTransition(async () => {
+      if (editing) {
+        setServerState(await updateExamAction({ examId: examId!, draft, reason }));
+        return;
+      }
       const res = await confirmImportAction({
-        importId,
+        importId: importId!,
         draft,
         historyRows,
         upgradeExamId: upgrade ? (duplicates?.upgradeCandidate?.id ?? null) : null,
@@ -131,7 +143,7 @@ export function ImportReview(props: Props) {
           </Alert>
         )}
 
-        {duplicates?.upgradeCandidate && (
+        {!editing && duplicates?.upgradeCandidate && (
           <Alert>
             <InfoIcon />
             <AlertTitle>Bu sınavın özet kaydı zaten var</AlertTitle>
@@ -184,7 +196,7 @@ export function ImportReview(props: Props) {
                 value={draft.exam.exam_type ?? ""}
                 aria-invalid={Boolean(issueAt("exam.exam_type")) || undefined}
                 onChange={(e) => changeType(e.target.value as ExamType)}
-                disabled={manual}
+                disabled={manual || editing}
               >
                 <option value="" disabled>
                   Seçin
@@ -379,7 +391,7 @@ export function ImportReview(props: Props) {
         </Card>
 
         {/* Konu analizi */}
-        {draft.questions.length > 0 ? (
+        {editing ? null : draft.questions.length > 0 ? (
           <Card>
             <CardHeader>
               <CardTitle>Konu analizi ({draft.questions.length} soru)</CardTitle>
@@ -453,7 +465,7 @@ export function ImportReview(props: Props) {
         ) : null}
 
         {/* Geçmiş sınavlar */}
-        {draft.history.length > 0 && (
+        {!editing && draft.history.length > 0 && (
           <Card>
             <CardHeader>
               <CardTitle>Rapordaki önceki sınavlar</CardTitle>
@@ -511,7 +523,7 @@ export function ImportReview(props: Props) {
         {/* Özet ve kaydet */}
         <Card className="lg:sticky lg:bottom-4">
           <CardHeader>
-            <CardTitle>Kaydetmeden önce</CardTitle>
+            <CardTitle>{editing ? "Değişiklik özeti" : "Kaydetmeden önce"}</CardTitle>
             <CardDescription>
               {draft.exam.exam_type ?? "?"} · {draft.exam.exam_name || "adsız"} · {formatDate(draft.exam.exam_date)} · toplam net{" "}
               {formatNet(draft.exam.total_net)} · {draft.subjects.length} ders satırı · {draft.questions.length} soru
@@ -520,6 +532,12 @@ export function ImportReview(props: Props) {
           </CardHeader>
           <CardContent className="space-y-3">
             <IssueList errors={errors} warnings={warnings} />
+            {editing ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="reason">Düzeltme nedeni (isteğe bağlı)</Label>
+                <Textarea id="reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Örn. PDF'deki sıralama yanlış okunmuştu" />
+              </div>
+            ) : null}
             <div aria-live="polite">
               {serverState?.message ? (
                 <p role="alert" className="text-sm text-destructive">
@@ -530,13 +548,19 @@ export function ImportReview(props: Props) {
             <div className="flex flex-wrap gap-2">
               <Button onClick={save} disabled={pending || errors.length > 0 || needsConsent}>
                 {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
-                {upgrade ? "Özet kaydı tamamla" : "Sınavı kaydet"}
+                {editing ? "Değişiklikleri kaydet" : upgrade ? "Özet kaydı tamamla" : "Sınavı kaydet"}
               </Button>
-              <form action={cancelImportAction.bind(null, importId)}>
-                <Button type="submit" variant="outline" disabled={pending}>
-                  İptal et
-                </Button>
-              </form>
+              {editing ? (
+                <Link href={`/exams/${examId}`} className={buttonVariants({ variant: "outline" })}>
+                  Vazgeç
+                </Link>
+              ) : (
+                <form action={cancelImportAction.bind(null, importId!)}>
+                  <Button type="submit" variant="outline" disabled={pending}>
+                    İptal et
+                  </Button>
+                </form>
+              )}
             </div>
             {needsConsent ? (
               <p className="text-xs text-muted-foreground">Kaydetmek için mükerrer kayıt uyarısını onaylayın.</p>

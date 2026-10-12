@@ -1,15 +1,116 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BookOpenIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DybBarChart } from "@/components/charts/dyb-bar-chart";
+import { NetTrendChart } from "@/components/charts/net-trend-chart";
 import { EmptyState } from "@/components/app/empty-state";
+import { FilterBar } from "@/components/app/filter-bar";
 import { PageHeader } from "@/components/app/page-header";
+import { Delta } from "@/components/common/status-text";
+import { parseFilters } from "@/lib/analytics/filters";
+import { applyFilters, subjectStats } from "@/lib/analytics/series";
+import { requireProfile } from "@/lib/auth/session";
+import { loadExamsWithSubjects } from "@/lib/data/exams";
+import { formatNet } from "@/lib/domain/numbers";
+import { childrenOf, subjectName, type ExamType } from "@/lib/domain/subjects";
 
 export const metadata: Metadata = { title: "Ders Analizi" };
 
-export default function Page() {
+export default async function SubjectsPage({ searchParams }: PageProps<"/subjects">) {
+  const filters = parseFilters(await searchParams);
+  const { supabase, profile } = await requireProfile();
+  const all = await loadExamsWithSubjects(supabase, profile.id);
+
+  if (all.length === 0) {
+    return (
+      <>
+        <PageHeader title="Ders Analizi" />
+        <EmptyState
+          icon={BookOpenIcon}
+          title="Henüz analiz edilecek sınav yok"
+          description="Ders bazlı eğilimler ilk sınavlar kaydedildikten sonra burada görünür."
+          action={<Link href="/import" className={buttonVariants()}>Yeni Sınav Ekle</Link>}
+        />
+      </>
+    );
+  }
+
+  const type: ExamType = filters.type ?? (all.some((e) => e.exam_type === "TYT") ? "TYT" : "AYT");
+  const exams = applyFilters(all, { ...filters, type });
+  const stats = subjectStats(exams, type);
+  const leaves = stats.filter((s) => childrenOf(s.code).length === 0);
+
   return (
     <>
-      <PageHeader title="Ders Analizi" />
-      <EmptyState icon={BookOpenIcon} title="Hazırlanıyor" description="Ders bazlı net eğilimleri, ilk sınavlar kaydedildikten sonra burada görünecek." />
+      <PageHeader
+        title="Ders Analizi"
+        description="Bir dersteki net artışı, o dersin her konusunda başarı arttığı anlamına gelmez; konu düzeyi için Konular sayfasına bakın."
+      />
+      <FilterBar action="/subjects" filters={{ ...filters, type }} />
+
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>{type} ders özeti</CardTitle>
+          <CardDescription>Seçilen dönemdeki {exams.length} sınava göre. Değişim, son iki sınav arasındadır.</CardDescription>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-sm">
+            <caption className="sr-only">Ders bazlı son, en yüksek ve ortalama net</caption>
+            <thead>
+              <tr className="border-b text-left text-xs text-muted-foreground">
+                <th scope="col" className="py-2 font-medium">Ders</th>
+                <th scope="col" className="py-2 text-right font-medium">Soru</th>
+                <th scope="col" className="py-2 text-right font-medium">Son net</th>
+                <th scope="col" className="py-2 text-right font-medium">En yüksek</th>
+                <th scope="col" className="py-2 text-right font-medium">Ortalama</th>
+                <th scope="col" className="py-2 text-right font-medium">Değişim</th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map((s) => {
+                const group = s.parent === null;
+                return (
+                  <tr key={s.code} className={group ? "border-b bg-muted/40 font-medium" : "border-b"}>
+                    <th scope="row" className={group ? "py-1.5 text-left font-semibold" : "py-1.5 pl-4 text-left font-normal"}>{s.name}</th>
+                    <td className="py-1.5 text-right tabular-nums text-muted-foreground">{s.questionCount}</td>
+                    <td className="py-1.5 text-right tabular-nums">{formatNet(s.latest)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{formatNet(s.best)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{formatNet(s.average)}</td>
+                    <td className="py-1.5 text-right"><Delta value={s.delta} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {leaves.map((s) => (
+          <Card key={s.code}>
+            <CardHeader>
+              <CardTitle>
+                {s.name}
+                {s.parent ? <span className="ml-1 text-xs font-normal text-muted-foreground">· {subjectName(s.parent)}</span> : null}
+              </CardTitle>
+              <CardDescription>
+                Son {formatNet(s.latest)} · en yüksek {formatNet(s.best)} · ort. {formatNet(s.average)} / {s.questionCount} soru
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <NetTrendChart
+                height={150}
+                caption={`${s.name} net eğilimi`}
+                series={[{ key: "net", label: `${s.name} neti`, color: "var(--chart-1)" }]}
+                data={s.points.filter((p) => p.net != null).map((p) => ({ examId: p.examId, date: p.date, name: p.name, partial: p.partial, net: p.net }))}
+              />
+              <DybBarChart caption={`${s.name} doğru, yanlış, boş dağılımı`} data={s.points.map((p) => ({ date: p.date, name: p.name, correct: p.correct, incorrect: p.incorrect, blank: p.blank }))} />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
     </>
   );
 }
