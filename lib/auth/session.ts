@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -8,6 +9,9 @@ import { createClient } from "@/lib/supabase/server";
  * Proxy yönlendirmesine güvenilmez; her korumalı sayfa/eylem bunu çağırmalıdır.
  */
 export const requireUser = cache(async () => {
+  // getClaims() token süresini Date.now() ile karşılaştırır; prefetch
+  // prerender'ında çalışmaması için istek anına ertelenir.
+  await connection();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   const claims = data?.claims;
