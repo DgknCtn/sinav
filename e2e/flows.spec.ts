@@ -1,0 +1,131 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { ensureProfile, expectNoHorizontalOverflow, login, resetData } from "./support/app";
+import { tytDraft } from "./support/drafts";
+import { assertTestAccount, hasCredentials } from "./support/env";
+
+test.describe.configure({ mode: "serial" });
+test.skip(!hasCredentials, "E2E_EMAIL/E2E_PASSWORD tanımlı değil");
+
+test.beforeAll(async ({ browser }) => {
+  assertTestAccount();
+  const page = await browser.newPage();
+  await login(page);
+  await resetData(page);
+  await page.close();
+});
+
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await login(page);
+  await resetData(page);
+  await page.close();
+});
+
+test.beforeEach(async ({ page }) => {
+  await login(page);
+});
+
+test("giriş sonrası yönlendirme uygulama dışına çıkmaz", async ({ browser, baseURL }) => {
+  const page = await browser.newPage();
+  await page.goto("/login?next=/%5Cevil.example/x", { waitUntil: "networkidle" });
+  const { E2E_EMAIL, E2E_PASSWORD } = await import("./support/env");
+  await page.getByLabel("E-posta").fill(E2E_EMAIL);
+  await page.getByLabel("Parola", { exact: true }).fill(E2E_PASSWORD);
+  await page.getByRole("button", { name: "Giriş yap" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  expect(new URL(page.url()).origin).toBe(new URL(baseURL!).origin);
+  await page.close();
+});
+
+test("kurulum ve karşılama", async ({ page }) => {
+  await ensureProfile(page);
+  await expect(page.getByRole("heading", { name: "İlk denemeni ekleyerek başla" })).toBeVisible();
+});
+
+test("elle TYT girişi → kayıt → onaylı silme", async ({ page }) => {
+  await ensureProfile(page);
+  await page.goto("/import");
+  await page.getByRole("button", { name: "TYT gir" }).click();
+  await page.waitForURL(/\/import\/[0-9a-f-]+$/);
+  await page.locator("#exam_name").fill("E2E Elle TYT");
+  await page.locator("#exam_date").fill("2026-11-01");
+  const fill = async (label: string, v: number) => {
+    const el = page.locator(`input[aria-label="${label}"]:not([readonly])`);
+    await el.fill(String(v));
+    await el.blur();
+  };
+  await fill("Türkçe D", 30);
+  await fill("Türkçe Y", 6);
+  await expect(page.locator('input[aria-label="Toplam net"]')).toHaveValue("28,5");
+  await page.getByRole("button", { name: "Sınavı kaydet" }).click();
+  await page.waitForURL(/\/exams\/[0-9a-f-]+/);
+  await expect(page.getByText("Sınav kaydedildi")).toBeVisible();
+
+  await page.getByRole("button", { name: "Sınavı sil" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("E2E Elle TYT");
+  await dialog.getByRole("button", { name: "Kalıcı olarak sil" }).click();
+  await page.waitForURL(/\/exams\?deleted=1/);
+  await expect(page.getByText("Sınav kaydı silindi.")).toBeVisible();
+});
+
+test("öneriden haftalık plan ve görev tamamlama", async ({ page }) => {
+  await ensureProfile(page);
+  for (const [i, date] of ["2026-10-04", "2026-10-11", "2026-10-18"].entries()) {
+    const res = await page.request.post("/api/exams", { data: { draft: tytDraft(`E2E Deneme ${i + 1}`, date), allowDuplicate: true } });
+    expect(res.status(), await res.text()).toBe(201);
+  }
+  await page.goto("/topics");
+  await expect(page.getByText("Oran Orantı").first()).toBeVisible();
+
+  await page.goto("/plan");
+  await page.getByRole("button", { name: "Önerilerden planla" }).first().click();
+  const task = page.getByRole("checkbox", { name: /Oran Orantı/ });
+  await expect(task).toBeVisible();
+  await task.check();
+  await expect(page.getByText(/Görev tamamlandı/)).toBeVisible();
+  await expect(page.getByText("1/1 tamamlandı")).toBeVisible();
+});
+
+test("geçersiz dosya açıklayıcı hatayla reddedilir", async ({ page }) => {
+  await ensureProfile(page);
+  await page.goto("/import", { waitUntil: "networkidle" }); // dosya seçimi hidrasyondan sonra işlenir
+  await page.locator('input[type="file"]').setInputFiles({ name: "not.pdf", mimeType: "application/pdf", buffer: Buffer.from("bu bir pdf değil") });
+  await page.getByRole("button", { name: "Yükle ve sonuçları çıkar" }).click();
+  // Next.js'in sayfa geçişi duyurucusu da role="alert" taşır; mesajla süzülür
+  await expect(page.getByRole("alert").filter({ hasText: "geçerli bir PDF değil" })).toBeVisible();
+});
+
+test("veli raporu PDF olarak iner", async ({ page }) => {
+  await ensureProfile(page);
+  const res = await page.request.get("/api/reports?days=90");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toBe("application/pdf");
+  expect((await res.body()).subarray(0, 5).toString()).toBe("%PDF-");
+});
+
+test("ana sayfalar taşmaz ve ciddi erişilebilirlik hatası içermez", async ({ page }, info) => {
+  await ensureProfile(page);
+  for (const path of ["/", "/exams", "/topics", "/subjects", "/goals", "/plan", "/import", "/settings"]) {
+    await page.goto(path, { waitUntil: "networkidle" });
+    await expectNoHorizontalOverflow(page);
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+    expect(serious.map((v) => `${path}: ${v.id} (${v.nodes.length})`), `axe ${info.project.name}`).toEqual([]);
+  }
+});
+
+test("mobilde alt menü, masaüstünde üst menü görünür", async ({ page, isMobile }) => {
+  await ensureProfile(page);
+  await page.goto("/");
+  const tabBar = page.getByRole("navigation", { name: "Ana menü" }).filter({ has: page.getByRole("link", { name: "Yeni Sınav Ekle" }) });
+  if (isMobile) {
+    await expect(page.getByRole("button", { name: "Diğer" })).toBeVisible();
+    await page.getByRole("button", { name: "Diğer" }).click();
+    await expect(page.getByRole("link", { name: "Ders Analizi" })).toBeVisible();
+  } else {
+    await expect(tabBar.first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Diğer" })).toBeHidden();
+  }
+});

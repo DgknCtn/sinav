@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FileUpIcon, Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,12 @@ export function UploadForm() {
     }
     setFile(f);
   }
+
+  // Yavaş bağlantıda dosya, sayfa etkileşimli olmadan seçilmiş olabilir; seçim kaybolmasın
+  useEffect(() => {
+    const early = inputRef.current?.files?.[0];
+    if (early) pick(early);
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

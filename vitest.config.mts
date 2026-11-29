@@ -10,5 +10,12 @@ export default defineConfig({
     include: ["**/*.test.ts", "**/*.test.tsx"],
     exclude: ["node_modules/**", ".next/**", "e2e/**"],
     passWithNoTests: true,
+    coverage: {
+      provider: "v8",
+      include: ["lib/**/*.ts"],
+      // Supabase istemcisine bağlı servisler uçtan uca testlerle kapsanır
+      exclude: ["lib/**/actions.ts", "lib/supabase/**"],
+      reporter: ["text-summary", "html"],
+    },
   },
 });
