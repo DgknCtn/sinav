@@ -21,8 +21,8 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Sınav ayrıntısı" };
 
 const OUTCOME = {
-  correct: { label: "Doğru", Icon: CheckIcon, cls: "text-emerald-700 dark:text-emerald-400" },
-  wrong: { label: "Yanlış", Icon: XIcon, cls: "text-red-700 dark:text-red-400" },
+  correct: { label: "Doğru", Icon: CheckIcon, cls: "text-success" },
+  wrong: { label: "Yanlış", Icon: XIcon, cls: "text-destructive" },
   blank: { label: "Boş", Icon: MinusIcon, cls: "text-muted-foreground" },
 } as const;
 
@@ -72,7 +72,7 @@ export default async function ExamDetailPage({ params, searchParams }: PageProps
       />
 
       {sp.saved || sp.updated ? (
-        <p role="status" className="mb-4 rounded-lg border border-emerald-600/30 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+        <p role="status" className="mb-4 rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-sm text-foreground">
           {sp.saved ? "Sınav kaydedildi; grafikler ve öneriler güncellendi." : "Değişiklikler kaydedildi."}
         </p>
       ) : null}

@@ -430,9 +430,9 @@ export function ImportReview(props: Props) {
                       <span className="flex items-center gap-2 tabular-nums text-muted-foreground">
                         {c}D · {w}Y · {b}B
                         {subjectIssue ? (
-                          <AlertTriangleIcon className="size-4 text-amber-600" aria-label="Ders tablosuyla uyuşmuyor" />
+                          <AlertTriangleIcon className="size-4 text-warning" aria-label="Ders tablosuyla uyuşmuyor" />
                         ) : (
-                          <CheckCircle2Icon className="size-4 text-emerald-600" aria-label="Ders tablosuyla tutarlı" />
+                          <CheckCircle2Icon className="size-4 text-success" aria-label="Ders tablosuyla tutarlı" />
                         )}
                       </span>
                     </summary>
@@ -634,11 +634,11 @@ function Field({
     <div className="space-y-1.5">
       <Label htmlFor={htmlFor}>
         {label}
-        {tone === "low" ? <span className="ml-1 text-xs font-normal text-orange-700 dark:text-orange-400">(PDF&apos;de bulunamadı)</span> : null}
+        {tone === "low" ? <span className="ml-1 text-xs font-normal text-warning">(PDF&apos;de bulunamadı)</span> : null}
       </Label>
       {children}
       {issue ? (
-        <p className={cn("text-xs", issue.level === "error" ? "text-destructive" : "text-amber-700 dark:text-amber-400")}>{issue.message}</p>
+        <p className={cn("text-xs", issue.level === "error" ? "text-destructive" : "text-warning")}>{issue.message}</p>
       ) : null}
     </div>
   );
@@ -647,7 +647,7 @@ function Field({
 function IssueList({ errors, warnings }: { errors: Issue[]; warnings: Issue[] }) {
   if (!errors.length && !warnings.length) {
     return (
-      <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+      <p className="flex items-center gap-1.5 text-sm text-success">
         <CheckCircle2Icon className="size-4" aria-hidden /> Tüm tutarlılık kontrolleri geçti.
       </p>
     );
@@ -664,7 +664,7 @@ function IssueList({ errors, warnings }: { errors: Issue[]; warnings: Issue[] })
         </li>
       ))}
       {warnings.map((w, i) => (
-        <li key={`w${i}`} className="flex gap-1.5 text-amber-700 dark:text-amber-400">
+        <li key={`w${i}`} className="flex gap-1.5 text-warning">
           <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             <span className="sr-only">Uyarı: </span>

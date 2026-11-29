@@ -28,8 +28,8 @@ export function Delta({
     <span
       className={cn(
         "inline-flex items-center gap-0.5 tabular-nums",
-        good && "text-emerald-700 dark:text-emerald-400",
-        bad && "text-red-700 dark:text-red-400",
+        good && "text-success",
+        bad && "text-destructive",
         value === 0 && "text-muted-foreground",
         className,
       )}

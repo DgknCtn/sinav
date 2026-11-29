@@ -6,8 +6,15 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-destructive-soft: var(--destructive-soft);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -27,6 +34,7 @@
   --color-chart-7: var(--chart-7);
   --color-chart-8: var(--chart-8);
   --color-chart-grid: var(--chart-grid);
+  --color-chart-neutral: var(--chart-neutral);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -53,24 +61,32 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  /* Sakin, odaklı: indigo ana renk, hafif soğuk nötrler. Metin renkleri AA kontrastı sağlar. */
+  --background: oklch(0.99 0.002 265);
+  --foreground: oklch(0.2 0.02 265);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.2 0.02 265);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --popover-foreground: oklch(0.2 0.02 265);
+  --primary: oklch(0.5 0.19 266);
+  --primary-foreground: oklch(0.99 0.005 265);
+  --secondary: oklch(0.96 0.014 265);
+  --secondary-foreground: oklch(0.32 0.07 266);
+  --muted: oklch(0.965 0.007 265);
+  --muted-foreground: oklch(0.49 0.02 265);
+  --accent: oklch(0.95 0.025 266);
+  --accent-foreground: oklch(0.36 0.12 266);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-soft: oklch(0.96 0.025 25);
+  --success: oklch(0.5 0.12 155);
+  --success-soft: oklch(0.96 0.03 155);
+  --warning: oklch(0.52 0.11 65);
+  --warning-soft: oklch(0.97 0.04 85);
+  --info: oklch(0.5 0.13 245);
+  --info-soft: oklch(0.96 0.025 245);
+  --border: oklch(0.915 0.01 265);
+  --input: oklch(0.88 0.012 265);
+  --ring: oklch(0.58 0.17 266);
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
@@ -79,37 +95,46 @@
   --chart-6: #008300;
   --chart-7: #6250d6;
   --chart-8: #e34948;
+  --chart-neutral: #a8a7a1;
   --chart-grid: #e6e5e1;
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.75rem;
+  --sidebar: oklch(0.985 0.004 265);
+  --sidebar-foreground: oklch(0.2 0.02 265);
+  --sidebar-primary: oklch(0.5 0.19 266);
+  --sidebar-primary-foreground: oklch(0.99 0.005 265);
+  --sidebar-accent: oklch(0.95 0.025 266);
+  --sidebar-accent-foreground: oklch(0.36 0.12 266);
+  --sidebar-border: oklch(0.915 0.01 265);
+  --sidebar-ring: oklch(0.58 0.17 266);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
+  color-scheme: dark;
+  --background: oklch(0.165 0.015 265);
+  --foreground: oklch(0.96 0.005 265);
+  --card: oklch(0.205 0.018 265);
+  --card-foreground: oklch(0.96 0.005 265);
+  --popover: oklch(0.225 0.018 265);
+  --popover-foreground: oklch(0.96 0.005 265);
+  --primary: oklch(0.7 0.15 266);
+  --primary-foreground: oklch(0.17 0.03 266);
+  --secondary: oklch(0.27 0.025 265);
+  --secondary-foreground: oklch(0.92 0.02 266);
+  --muted: oklch(0.25 0.018 265);
+  --muted-foreground: oklch(0.72 0.015 265);
+  --accent: oklch(0.29 0.04 266);
+  --accent-foreground: oklch(0.9 0.05 266);
+  --destructive: oklch(0.72 0.17 22);
+  --destructive-soft: oklch(0.3 0.07 22);
+  --success: oklch(0.77 0.13 155);
+  --success-soft: oklch(0.29 0.05 155);
+  --warning: oklch(0.82 0.13 80);
+  --warning-soft: oklch(0.31 0.05 75);
+  --info: oklch(0.77 0.11 240);
+  --info-soft: oklch(0.29 0.05 245);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.62 0.14 266);
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
@@ -118,15 +143,16 @@
   --chart-6: #008300;
   --chart-7: #9085e9;
   --chart-8: #e66767;
+  --chart-neutral: #6f6e69;
   --chart-grid: #3a3936;
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar: oklch(0.19 0.016 265);
+  --sidebar-foreground: oklch(0.96 0.005 265);
+  --sidebar-primary: oklch(0.7 0.15 266);
+  --sidebar-primary-foreground: oklch(0.17 0.03 266);
+  --sidebar-accent: oklch(0.29 0.04 266);
+  --sidebar-accent-foreground: oklch(0.9 0.05 266);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-ring: oklch(0.62 0.14 266);
 }
 
 @layer base {
@@ -138,5 +164,62 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+/* Tipografi ölçeği: sayfa başlığı, bölüm başlığı, gösterge sayısı, açıklama */
+@utility type-page-title {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  @media (width >= 48rem) {
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+  }
+}
+
+@utility type-section-title {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+@utility type-metric {
+  font-size: 1.625rem;
+  line-height: 2rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility type-caption {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
+
+@layer base {
+  /* Dokunmatik ekranda gri vurgu kutusu yerine kendi odak/basılı durumlarımız görünür */
+  button,
+  [role="button"],
+  summary,
+  label {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

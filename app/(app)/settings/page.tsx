@@ -3,6 +3,7 @@ import { FileJsonIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
+import { ThemeToggle } from "@/components/app/theme-toggle";
 import { DeleteAllDataForm, ProfileForm } from "@/components/settings/settings-forms";
 import { requireProfile } from "@/lib/auth/session";
 
@@ -30,6 +31,16 @@ export default async function SettingsPage() {
 
         <Card>
           <CardHeader>
+            <CardTitle>Görünüm</CardTitle>
+            <CardDescription>Uygulamanın açık, koyu ya da cihaz ayarına göre görünmesini seçin.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ThemeToggle className="w-full sm:w-auto" />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
             <CardTitle>Veri ve gizlilik</CardTitle>
             <CardDescription>
               {examCount ?? 0} sınav kaydı ve {docCount ?? 0} PDF dosyası saklanıyor.
@@ -41,8 +52,8 @@ export default async function SettingsPage() {
               <li>PDF dosyaları özel depolamada tutulur ve yalnızca 60 saniyelik imzalı bağlantılarla indirilir.</li>
               <li>PDF içeriği yalnızca bu uygulamanın sunucusunda okunur; üçüncü taraf servislere gönderilmez.</li>
               <li>
-                İçe aktarma sırasında oluşan ara ayrıştırma sonuçları, sınav onaylandıktan 30 gün sonra bir sonraki yüklemede
-                otomatik temizlenir.
+                İçe aktarma sırasında oluşan ara ayrıştırma sonuçları 30 gün sonra otomatik silinir; 30 gün içinde onaylanmayan
+                yüklemeler PDF&apos;leriyle birlikte iptal edilir.
               </li>
               <li>Bir sınavı silerken ilişkili PDF&apos;in de silinip silinmeyeceğini seçebilirsiniz.</li>
               <li>Uygulama kayıtlarında PDF metni, parola veya öğrenci adı tutulmaz.</li>

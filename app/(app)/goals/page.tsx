@@ -18,8 +18,8 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = { title: "Hedefler" };
 
 const TREND = {
-  improving: { label: "Yüzdelik dilim iyileşiyor", Icon: ArrowUpIcon, cls: "text-emerald-700 dark:text-emerald-400" },
-  declining: { label: "Yüzdelik dilim geriliyor", Icon: ArrowDownIcon, cls: "text-red-700 dark:text-red-400" },
+  improving: { label: "Yüzdelik dilim iyileşiyor", Icon: ArrowUpIcon, cls: "text-success" },
+  declining: { label: "Yüzdelik dilim geriliyor", Icon: ArrowDownIcon, cls: "text-destructive" },
   flat: { label: "Belirgin değişim yok", Icon: MinusIcon, cls: "text-muted-foreground" },
 } as const;
 
