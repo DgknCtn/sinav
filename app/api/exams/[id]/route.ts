@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { badRequest, getApiContext, isUuid, notFound, unauthorized } from "@/lib/auth/api";
+import { badRequest, getApiContext, isUuid, notFound, unauthorized, withErrorHandling } from "@/lib/auth/api";
 import { loadExamDetail } from "@/lib/data/exams";
-import { deleteExam, refreshRecommendations, updateExam } from "@/lib/exams/service";
+import { deleteExam, updateExam } from "@/lib/exams/service";
 
-export async function GET(_req: NextRequest, { params }: RouteContext<"/api/exams/[id]">) {
+export const GET = withErrorHandling("exams_id_get", async (_req: NextRequest, { params }: RouteContext<"/api/exams/[id]">) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const { id } = await params;
@@ -12,12 +12,12 @@ export async function GET(_req: NextRequest, { params }: RouteContext<"/api/exam
   const detail = await loadExamDetail(ctx.supabase, ctx.profileId, id);
   if (!detail) return notFound();
   return NextResponse.json(detail);
-}
+});
 
 const patchSchema = z.object({ draft: z.unknown(), reason: z.string().max(500).default("") });
 
 /** PATCH /api/exams/{id} — tam taslak gönderilir; değişiklikler revizyon olarak kaydedilir. */
-export async function PATCH(request: NextRequest, { params }: RouteContext<"/api/exams/[id]">) {
+export const PATCH = withErrorHandling("exams_id_patch", async (request: NextRequest, { params }: RouteContext<"/api/exams/[id]">) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const { id } = await params;
@@ -28,16 +28,15 @@ export async function PATCH(request: NextRequest, { params }: RouteContext<"/api
   if (!result.ok) {
     return NextResponse.json({ error: "update_failed", message: result.message, issues: result.issues }, { status: result.status });
   }
-  if (result.changed) await refreshRecommendations(ctx);
   return NextResponse.json({ examId: id, changed: result.changed });
-}
+});
 
 /** DELETE /api/exams/{id}?deletePdf=1 */
-export async function DELETE(request: NextRequest, { params }: RouteContext<"/api/exams/[id]">) {
+export const DELETE = withErrorHandling("exams_id_delete", async (request: NextRequest, { params }: RouteContext<"/api/exams/[id]">) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const { id } = await params;
   if (!isUuid(id)) return notFound();
   const ok = await deleteExam(ctx, id, request.nextUrl.searchParams.get("deletePdf") === "1");
   return ok ? new NextResponse(null, { status: 204 }) : notFound();
-}
+});

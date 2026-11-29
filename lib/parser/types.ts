@@ -3,15 +3,17 @@ import { z } from "zod";
 const int = z.number().int();
 const nullableInt = int.nullable();
 const nullableNum = z.number().nullable();
+/** Taslak istemciden gelir; dizi ve metin boyutları sınırlıdır. */
+const text = (max: number) => z.string().max(max);
 
 export const examTypeSchema = z.enum(["TYT", "AYT"]);
 export const outcomeSchema = z.enum(["correct", "wrong", "blank"]);
 
 export const subjectRowSchema = z.object({
-  subject_code: z.string().nullable(),
-  parent_subject_code: z.string().nullable(),
+  subject_code: text(40).nullable(),
+  parent_subject_code: text(40).nullable(),
   is_group_total: z.boolean(),
-  source_subject_name: z.string().nullable(),
+  source_subject_name: text(120).nullable(),
   question_count: nullableInt,
   correct_count: nullableInt,
   incorrect_count: nullableInt,
@@ -22,17 +24,17 @@ export const subjectRowSchema = z.object({
 });
 
 export const questionRowSchema = z.object({
-  subject_code: z.string(),
-  question_no: int.positive(),
-  source_topic_label: z.string().nullable(),
-  topic_name: z.string().nullable(),
-  correct_answer: z.string().nullable(),
-  student_answer: z.string().nullable(),
+  subject_code: text(40),
+  question_no: int.positive().max(200),
+  source_topic_label: text(200).nullable(),
+  topic_name: text(200).nullable(),
+  correct_answer: text(10).nullable(),
+  student_answer: text(10).nullable(),
   outcome: outcomeSchema,
 });
 
 export const scoreRowSchema = z.object({
-  score_type: z.string(),
+  score_type: text(20),
   score: nullableNum,
   rank_general: nullableInt,
   rank_institution: nullableInt,
@@ -43,8 +45,8 @@ export const scoreRowSchema = z.object({
 
 export const historyRowSchema = z.object({
   row_no: int,
-  exam_name: z.string(),
-  exam_date: z.string().nullable(),
+  exam_name: text(200),
+  exam_date: text(10).nullable(),
   total_net: nullableNum,
   rank_general: nullableInt,
   participants_general: nullableInt,
@@ -55,17 +57,17 @@ export const historyRowSchema = z.object({
 
 export const examHeaderSchema = z.object({
   exam_type: examTypeSchema.nullable(),
-  exam_name: z.string().nullable(),
-  exam_date: z.string().nullable(),
-  booklet: z.string().nullable(),
+  exam_name: text(200).nullable(),
+  exam_date: z.iso.date().nullable(),
+  booklet: text(20).nullable(),
   question_count: nullableInt,
   correct_count: nullableInt,
   incorrect_count: nullableInt,
   blank_count: nullableInt,
   total_net: nullableNum,
   score: nullableNum,
-  score_type: z.string().nullable(),
-  score_coefficient_note: z.string().nullable(),
+  score_type: text(20).nullable(),
+  score_coefficient_note: text(500).nullable(),
   rank_general: nullableInt,
   rank_institution: nullableInt,
   rank_branch: nullableInt,
@@ -81,15 +83,15 @@ export const examDraftSchema = z.object({
   exam: examHeaderSchema,
   /** PDF başlığındaki öğrenci bilgileri — yalnızca doğrulama ekranında gösterilir, sınava yazılmaz. */
   student: z.object({
-    name: z.string().nullable(),
-    number: z.string().nullable(),
-    institution: z.string().nullable(),
-    class_name: z.string().nullable(),
+    name: text(200).nullable(),
+    number: text(50).nullable(),
+    institution: text(200).nullable(),
+    class_name: text(100).nullable(),
   }),
-  subjects: z.array(subjectRowSchema),
-  questions: z.array(questionRowSchema),
-  scores: z.array(scoreRowSchema),
-  history: z.array(historyRowSchema),
+  subjects: z.array(subjectRowSchema).max(60),
+  questions: z.array(questionRowSchema).max(400),
+  scores: z.array(scoreRowSchema).max(10),
+  history: z.array(historyRowSchema).max(30),
 });
 
 export type SubjectRow = z.infer<typeof subjectRowSchema>;

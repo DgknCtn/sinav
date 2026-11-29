@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/lib/auth/actions";
 import { requireProfile } from "@/lib/auth/session";
+import { logError } from "@/lib/telemetry";
+import { isDeleteConfirmation } from "./confirm";
 import { deleteAllData } from "./service";
 
 const profileSchema = z.object({
@@ -29,12 +31,13 @@ export async function updateProfileAction(_prev: FormState, formData: FormData):
 }
 
 export async function deleteAllDataAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  if (formData.get("confirm") !== "SİL") return { error: "Onaylamak için kutuya büyük harflerle SİL yazın." };
+  if (!isDeleteConfirmation(formData.get("confirm"))) return { error: "Onaylamak için kutuya SİL yazın." };
   const { supabase, userId, profile } = await requireProfile();
   try {
     await deleteAllData({ supabase, userId, profileId: profile.id });
-  } catch {
-    return { error: "Veriler silinemedi; hiçbir veri kaybolmadı. Lütfen tekrar deneyin." };
+  } catch (e) {
+    logError("delete_all_data_failed", e);
+    return { error: "Veriler silinemedi; profil ve sınavlar korunuyor. Lütfen tekrar deneyin." };
   }
   revalidatePath("/", "layout");
   redirect("/setup");

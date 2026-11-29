@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { exportAllData } from "@/lib/account/service";
-import { getApiContext, unauthorized } from "@/lib/auth/api";
+import { getApiContext, unauthorized, withErrorHandling } from "@/lib/auth/api";
 
 /** GET /api/export — tüm verilerin JSON dökümü (dosya olarak indirilir). */
-export async function GET() {
+export const GET = withErrorHandling("export_get", async () => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const data = await exportAllData(ctx);
@@ -15,4 +15,4 @@ export async function GET() {
       "Cache-Control": "private, no-store",
     },
   });
-}
+});

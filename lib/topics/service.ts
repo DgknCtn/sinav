@@ -1,17 +1,12 @@
 import "server-only";
 import type { ApiContext } from "@/lib/auth/api";
 import type { TopicFact } from "@/lib/analytics/topics";
+import { fetchAllRows } from "@/lib/supabase/paginate";
 import { track } from "@/lib/telemetry";
 
 type Ctx = Pick<ApiContext, "supabase" | "profileId">;
 
 export async function loadTopicFacts(ctx: Ctx): Promise<TopicFact[]> {
-  const { data, error } = await ctx.supabase
-    .from("exam_question_results")
-    .select("exam_id, subject_code, topic_id, outcome, exams!inner(exam_date, exam_name, exam_type, student_profile_id, import_status)")
-    .eq("exams.student_profile_id", ctx.profileId)
-    .eq("exams.import_status", "verified");
-  if (error) throw new Error("Konu sonuçları okunamadı.");
   type Row = {
     exam_id: string;
     subject_code: string;
@@ -19,7 +14,21 @@ export async function loadTopicFacts(ctx: Ctx): Promise<TopicFact[]> {
     outcome: TopicFact["outcome"];
     exams: { exam_date: string; exam_name: string; exam_type: "TYT" | "AYT" };
   };
-  return ((data ?? []) as unknown as Row[]).map((r) => ({
+  let rows: Row[];
+  try {
+    rows = await fetchAllRows<Row>((from, to) =>
+      ctx.supabase
+        .from("exam_question_results")
+        .select("id, exam_id, subject_code, topic_id, outcome, exams!inner(exam_date, exam_name, exam_type, student_profile_id, import_status)")
+        .eq("exams.student_profile_id", ctx.profileId)
+        .eq("exams.import_status", "verified")
+        .order("id")
+        .range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: unknown }>,
+    );
+  } catch {
+    throw new Error("Konu sonuçları okunamadı.");
+  }
+  return rows.map((r) => ({
     exam_id: r.exam_id,
     exam_date: r.exams.exam_date,
     exam_name: r.exams.exam_name,
@@ -42,9 +51,9 @@ export async function loadTopics(ctx: Ctx) {
 export async function listRecommendations(ctx: Ctx) {
   const { data } = await ctx.supabase
     .from("study_recommendations")
-    .select("id, subject_code, topic_id, recommendation_type, reason, priority, status, status_set_by_user, updated_at, topics(name)")
+    .select("id, subject_code, topic_id, recommendation_type, reason, priority, user_priority, effective_priority, status, status_set_by_user, updated_at, topics(name)")
     .eq("student_profile_id", ctx.profileId)
-    .order("priority", { ascending: false });
+    .order("effective_priority", { ascending: false });
   return (data ?? []) as unknown as {
     id: string;
     subject_code: string;
@@ -52,6 +61,8 @@ export async function listRecommendations(ctx: Ctx) {
     recommendation_type: "review" | "practice" | "analysis";
     reason: string;
     priority: number;
+    user_priority: number | null;
+    effective_priority: number;
     status: "pending" | "completed" | "postponed";
     status_set_by_user: boolean;
     updated_at: string;
@@ -65,17 +76,23 @@ export async function setRecommendationStatus(
   status: "pending" | "completed" | "postponed",
   priority?: number,
 ) {
-  const patch: Record<string, unknown> = { status, status_set_by_user: status !== "pending" };
+  const patch: Record<string, unknown> = {
+    status,
+    status_set_by_user: status !== "pending",
+    status_changed_at: new Date().toISOString(),
+  };
   if (priority != null) {
-    patch.priority = Math.max(0, Math.min(5, priority));
+    // Yeniden hesaplama yalnızca `priority`'yi günceller; kullanıcı önceliği ayrı tutulur.
+    patch.user_priority = Math.max(0, Math.min(5, priority));
     patch.status_set_by_user = true;
   }
-  const { data } = await ctx.supabase
+  const { data, error } = await ctx.supabase
     .from("study_recommendations")
     .update(patch)
     .eq("id", id)
     .eq("student_profile_id", ctx.profileId)
     .select("id");
+  if (error) throw new Error("Öneri güncellenemedi.");
   if (status === "completed") track("recommendation_completed");
   return (data ?? []).length > 0;
 }

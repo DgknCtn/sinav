@@ -87,7 +87,7 @@ export default async function TopicsPage({ searchParams }: PageProps<"/topics">)
           <CardHeader>
             <CardTitle>Öncelikli tekrar listesi</CardTitle>
             <CardDescription>
-              Kural ({RECOMMENDATION_RULE_VERSION}): son {WINDOW_EXAMS} denemede en az 2 sorusu olan konular için skor = yanlış oranı + 0,7 ×
+              Kural ({RECOMMENDATION_RULE_VERSION}): TYT ve AYT için ayrı ayrı son {WINDOW_EXAMS} denemede en az 2 sorusu olan konular için skor = yanlış oranı + 0,7 ×
               boş oranı (+0,2 en son denemede kaçırıldıysa); skor ≥ {formatNet(THRESHOLD)} ise önerilir.
             </CardDescription>
           </CardHeader>
@@ -107,10 +107,10 @@ export default async function TopicsPage({ searchParams }: PageProps<"/topics">)
                       <p className="text-sm text-muted-foreground">{r.reason}</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-1">
-                      <form action={changeRecommendationPriorityAction.bind(null, r.id, Number(r.priority) + 0.25)}>
+                      <form action={changeRecommendationPriorityAction.bind(null, r.id, Number(r.effective_priority) + 0.25)}>
                         <Button type="submit" size="icon-sm" variant="ghost" aria-label="Önceliği artır"><ArrowUpIcon /></Button>
                       </form>
-                      <form action={changeRecommendationPriorityAction.bind(null, r.id, Number(r.priority) - 0.25)}>
+                      <form action={changeRecommendationPriorityAction.bind(null, r.id, Number(r.effective_priority) - 0.25)}>
                         <Button type="submit" size="icon-sm" variant="ghost" aria-label="Önceliği azalt"><ArrowDownIcon /></Button>
                       </form>
                       <form action={setRecommendationStatusAction.bind(null, r.id, "postponed")}>

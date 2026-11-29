@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth/session";
 import type { Issue } from "@/lib/parser/validate";
-import { deleteExam, refreshRecommendations, updateExam } from "./service";
+import { deleteExam, updateExam } from "./service";
 
 export type UpdateExamState = { message?: string; issues?: Issue[] } | undefined;
 
@@ -19,7 +19,6 @@ export async function updateExamAction(input: { examId: string; draft: unknown; 
   const result = await updateExam(c, input.examId, input.draft, input.reason);
   if (!result.ok) return { message: result.message, issues: result.issues };
   if (result.changed) {
-    await refreshRecommendations(c);
     revalidatePath("/", "layout");
     redirect(`/exams/${input.examId}?updated=1`);
   }

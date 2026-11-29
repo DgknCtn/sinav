@@ -55,13 +55,17 @@ export function recalcManual(draft: ExamDraft): ExamDraft {
     g.net = net == null ? null : round2(net);
     g.computed_net = computeNet(g.correct_count, g.incorrect_count);
   }
-  const tops = rows.filter((r) => r.parent_subject_code === null);
+  // AYT'de öğrenci yalnızca puan türünün testlerine girer: hiç doldurulmamış testler
+  // toplama katılmaz (boş = girilmedi, 0 değildir).
+  const tops = rows.filter((r) => r.parent_subject_code === null && isTaken(rows, r));
   const total = sumOrNull(tops.map((t) => t.net));
+  const takenCodes = tops.map((t) => t.subject_code!).filter(Boolean);
   return {
     ...draft,
     subjects: rows,
     exam: {
       ...draft.exam,
+      score_type: draft.exam.exam_type === "AYT" ? (inferAytScoreType(takenCodes) ?? draft.exam.score_type) : draft.exam.score_type,
       question_count: sumOrNull(tops.map((t) => t.question_count)),
       correct_count: sumOrNull(tops.map((t) => t.correct_count)),
       incorrect_count: sumOrNull(tops.map((t) => t.incorrect_count)),
@@ -69,4 +73,19 @@ export function recalcManual(draft: ExamDraft): ExamDraft {
       total_net: total == null ? null : round2(total),
     },
   };
+}
+
+/** Testin herhangi bir satırına doğru veya yanlış girilmiş mi? */
+function isTaken(rows: SubjectRow[], top: SubjectRow) {
+  const own = [top, ...rows.filter((r) => r.parent_subject_code === top.subject_code)];
+  return own.some((r) => r.correct_count != null || r.incorrect_count != null);
+}
+
+/** ÖSYM puan türleri: girilen AYT testlerinden puan türü çıkarımı. */
+export function inferAytScoreType(taken: string[]): "SAY" | "EA" | "SÖZ" | null {
+  const has = (c: string) => taken.includes(c);
+  if (has("AYT_MAT") && has("AYT_FEN") && !has("AYT_TDE_SOS1") && !has("AYT_SOS2")) return "SAY";
+  if (has("AYT_MAT") && has("AYT_TDE_SOS1") && !has("AYT_FEN") && !has("AYT_SOS2")) return "EA";
+  if (has("AYT_TDE_SOS1") && has("AYT_SOS2") && !has("AYT_MAT") && !has("AYT_FEN")) return "SÖZ";
+  return null;
 }

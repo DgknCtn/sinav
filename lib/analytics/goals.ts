@@ -13,6 +13,8 @@ export type GoalProgress = {
     percentile: number | null;
     osymYear: string | null;
     osymRank: number | null;
+    /** ÖSYM eşdeğeri son denemede yoksa, bu değerin alındığı daha eski deneme */
+    osymFrom: { examId: string; examName: string; date: string } | null;
   } | null;
   /** Hedefe mesafe: yalnızca ÖSYM eşdeğer sıralaması varsa hesaplanır (aynı ölçek). */
   distance: number | null;
@@ -54,8 +56,13 @@ export function goalProgress(goal: Pick<GoalRow, "score_type" | "target_rank">, 
     };
   }
 
-  const osymYears = Object.entries(last.osym ?? {}).filter(([, v]) => v != null).sort(([a], [b]) => b.localeCompare(a));
-  const [osymYear, osymRank] = osymYears[0] ?? [null, null];
+  const latestOsym = (x: (typeof ranked)[number]) =>
+    Object.entries(x.osym ?? {})
+      .filter(([, v]) => v != null)
+      .sort(([a], [b]) => b.localeCompare(a))[0] as [string, number] | undefined;
+  // Mesafe, ÖSYM eşdeğeri bulunan en güncel denemeden hesaplanır
+  const osymSource = [...ranked].reverse().find((x) => latestOsym(x));
+  const [osymYear, osymRank] = (osymSource && latestOsym(osymSource)) ?? [null, null];
   const recent = ranked
     .slice(-3)
     .map((x) => ({ date: x.e.exam_date, value: percentile(x.rank, x.e.participants_general) }))
@@ -78,13 +85,19 @@ export function goalProgress(goal: Pick<GoalRow, "score_type" | "target_rank">, 
       percentile: percentile(last.rank, last.e.participants_general),
       osymYear,
       osymRank: osymRank ?? null,
+      osymFrom:
+        osymSource && osymSource !== last
+          ? { examId: osymSource.e.id, examName: osymSource.e.exam_name, date: osymSource.e.exam_date }
+          : null,
     },
     distance: goal.target_rank != null && osymRank != null ? osymRank - goal.target_rank : null,
     recentPercentiles: recent,
     trend,
     note:
       osymRank != null
-        ? "Mesafe, yayının tahmini ÖSYM eşdeğer sıralamasına göre hesaplanır; kesin yerleştirme tahmini değildir."
+        ? osymSource !== last
+          ? `Son denemede ÖSYM eşdeğeri yok; mesafe ${osymSource!.e.exam_name} denemesindeki tahmini ÖSYM eşdeğer sıralamasına göre hesaplandı.`
+          : "Mesafe, yayının tahmini ÖSYM eşdeğer sıralamasına göre hesaplanır; kesin yerleştirme tahmini değildir."
         : "Deneme sıralaması farklı bir katılımcı grubuna aittir; hedef yerleştirme sıralamasıyla doğrudan karşılaştırılamadığı için mesafe hesaplanmadı.",
   };
 }

@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getApiContext, isUuid, notFound, unauthorized } from "@/lib/auth/api";
+import { getApiContext, isUuid, notFound, unauthorized, withErrorHandling } from "@/lib/auth/api";
 import { getImportView } from "@/lib/import/service";
 
-export async function GET(_req: NextRequest, { params }: RouteContext<"/api/imports/[id]">) {
+export const GET = withErrorHandling("imports_id_get", async (_req: NextRequest, { params }: RouteContext<"/api/imports/[id]">) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const { id } = await params;
@@ -18,4 +18,4 @@ export async function GET(_req: NextRequest, { params }: RouteContext<"/api/impo
     warnings: view.warnings,
     duplicates: view.duplicates,
   });
-}
+});

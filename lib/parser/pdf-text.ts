@@ -8,15 +8,34 @@ export type PageText = { page: number; width: number; height: number; items: Tex
 
 export class PdfReadError extends Error {
   constructor(
-    public readonly code: "encrypted" | "corrupt" | "no_text",
+    public readonly code: "encrypted" | "corrupt" | "no_text" | "too_many_pages" | "timeout",
     message: string,
   ) {
     super(message);
   }
 }
 
+/** Edesis raporları birkaç sayfadır; güvenilmeyen dosyada pdf.js'e sınırsız iş yaptırılmaz. */
+export const MAX_PDF_PAGES = 10;
+export const PDF_PARSE_TIMEOUT_MS = 15_000;
+
 /** PDF'deki metin öğelerini koordinatlarıyla çıkarır (y: sayfanın üstünden). OCR yapılmaz. */
-export async function extractPages(data: Uint8Array): Promise<PageText[]> {
+export async function extractPages(data: Uint8Array, timeoutMs = PDF_PARSE_TIMEOUT_MS): Promise<PageText[]> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new PdfReadError("timeout", "PDF işlenirken zaman aşımı oluştu; dosya beklenenden karmaşık olabilir.")),
+      timeoutMs,
+    );
+  });
+  try {
+    return await Promise.race([readPages(data), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readPages(data: Uint8Array): Promise<PageText[]> {
   let pdf;
   try {
     // pdf.js veriyi devralır; çağıranın tamponunu korumak için kopya verilir
@@ -31,6 +50,14 @@ export async function extractPages(data: Uint8Array): Promise<PageText[]> {
       throw new PdfReadError("encrypted", "PDF parola korumalı.");
     }
     throw new PdfReadError("corrupt", "PDF açılamadı; dosya bozuk olabilir.");
+  }
+
+  if (pdf.numPages > MAX_PDF_PAGES) {
+    await pdf.destroy();
+    throw new PdfReadError(
+      "too_many_pages",
+      `PDF ${pdf.numPages} sayfa; deneme sonuç raporu en fazla ${MAX_PDF_PAGES} sayfa olabilir.`,
+    );
   }
 
   const pages: PageText[] = [];

@@ -70,7 +70,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       .select("id, subject_code, reason, priority, topics(name)")
       .eq("student_profile_id", profile.id)
       .eq("status", "pending")
-      .order("priority", { ascending: false })
+      .order("effective_priority", { ascending: false })
       .limit(5),
   ]);
 

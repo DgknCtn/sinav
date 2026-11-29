@@ -7,7 +7,7 @@ import { checkPdfBytes, safeFilename } from "@/lib/parser/file";
 import { PdfReadError } from "@/lib/parser/pdf-text";
 import { examDraftSchema, type ExamDraft, type ParseResult } from "@/lib/parser/types";
 import { hasBlockingIssues, validateDraft, type Issue } from "@/lib/parser/validate";
-import { track } from "@/lib/telemetry";
+import { logError, track } from "@/lib/telemetry";
 import { buildConfirmPayload, type ConfirmOptions } from "./payload";
 
 export const PDF_BUCKET = "exam-pdfs";
@@ -27,13 +27,30 @@ export type StoredExtraction = {
   confidence: ParseResult["confidence"];
 };
 
-/** Süresi dolan ara ayrıştırma sonuçlarını temizler (PRD §7.7). */
+export const PENDING_IMPORT_TTL_DAYS = 30;
+
+/**
+ * Süresi dolan ara ayrıştırma sonuçlarını temizler (PRD §7.7). Onaylanmadan bırakılan
+ * işler PDF'leriyle birlikte iptal edilir. Veritabanındaki günlük pg_cron işi yalnızca
+ * kişisel verileri siler; depolamadaki dosyalar buradan temizlenir.
+ */
 async function purgeExpired(ctx: Ctx) {
+  const now = new Date();
   await ctx.supabase
     .from("import_jobs")
     .update({ extracted_data: null, field_confidence: null })
     .eq("student_profile_id", ctx.profileId)
-    .lt("purge_after", new Date().toISOString());
+    .lt("purge_after", now.toISOString());
+
+  const cutoff = new Date(now.getTime() - PENDING_IMPORT_TTL_DAYS * 86_400_000).toISOString();
+  const { data: stale } = await ctx.supabase
+    .from("import_jobs")
+    .select("id")
+    .eq("student_profile_id", ctx.profileId)
+    .eq("status", "awaiting_confirmation")
+    .lt("created_at", cutoff)
+    .limit(50);
+  for (const job of stale ?? []) await cancelImport(ctx, job.id as string);
 }
 
 export async function createImportFromPdf(ctx: Ctx, file: File): Promise<ImportResult> {
@@ -97,7 +114,12 @@ export async function createImportFromPdf(ctx: Ctx, file: File): Promise<ImportR
     })
     .select("id")
     .single();
-  if (jobError || !job) return { ok: false, status: 500, message: "İçe aktarma işi oluşturulamadı." };
+  if (jobError || !job) {
+    logError("import_job_insert_failed", jobError);
+    await ctx.supabase.from("uploaded_documents").delete().eq("id", documentId);
+    await ctx.supabase.storage.from(PDF_BUCKET).remove([storageKey]);
+    return { ok: false, status: 500, message: "İçe aktarma işi oluşturulamadı." };
+  }
 
   track("exam_pdf_uploaded", { size: bytes.byteLength });
   track("exam_pdf_parse_succeeded", {
@@ -133,6 +155,8 @@ export async function createManualImport(ctx: Ctx, draft: ExamDraft): Promise<Im
 export type DuplicateInfo = {
   /** Aynı dosya daha önce yüklenip bir sınava bağlanmış */
   sameFile: { examId: string; examName: string }[];
+  /** Aynı dosyanın henüz onaylanmamış başka bir yüklemesi var */
+  pendingSameFile: number;
   /** Aynı tür + tarih + benzer ad ile kayıtlı doğrulanmış sınavlar */
   likely: { id: string; exam_name: string; exam_date: string; source_kind: string }[];
   /** Bu sınavın "özet" kaydı (yükseltme adayı) */
@@ -183,7 +207,7 @@ export async function findDuplicates(
   checksum: string | null,
   ownDocumentId: string | null,
 ): Promise<DuplicateInfo> {
-  const result: DuplicateInfo = { sameFile: [], likely: [], upgradeCandidate: null, historyExisting: {} };
+  const result: DuplicateInfo = { sameFile: [], pendingSameFile: 0, likely: [], upgradeCandidate: null, historyExisting: {} };
 
   if (checksum) {
     let q = ctx.supabase
@@ -196,6 +220,16 @@ export async function findDuplicates(
     const { data } = await q;
     const rows = (data ?? []) as unknown as { exam_id: string; exams: { exam_name: string } | null }[];
     result.sameFile = rows.map((d) => ({ examId: d.exam_id, examName: d.exams?.exam_name ?? "" }));
+
+    let pending = ctx.supabase
+      .from("uploaded_documents")
+      .select("id", { count: "exact", head: true })
+      .eq("student_profile_id", ctx.profileId)
+      .eq("checksum", checksum)
+      .is("exam_id", null);
+    if (ownDocumentId) pending = pending.neq("id", ownDocumentId);
+    const { count } = await pending;
+    result.pendingSameFile = count ?? 0;
   }
 
   const { data: exams } = await ctx.supabase
@@ -226,7 +260,7 @@ export async function findDuplicates(
 
 export type ConfirmResult =
   | { ok: true; examId: string }
-  | { ok: false; status: number; message: string; issues?: Issue[] };
+  | { ok: false; status: number; message: string; issues?: Issue[]; needsDuplicateConsent?: boolean };
 
 export async function confirmImport(
   ctx: Ctx,
@@ -255,7 +289,12 @@ export async function confirmImport(
     return { ok: false, status: 409, message: "Tamamlanacak özet kayıt bulunamadı." };
   }
   if (!upgradeExamId && (dup.likely.length > 0 || view.duplicates?.sameFile.length) && !input.allowDuplicate) {
-    return { ok: false, status: 409, message: "Bu sınav zaten kayıtlı görünüyor. Yine de kaydetmek için onay verin." };
+    return {
+      ok: false,
+      status: 409,
+      message: "Bu sınav zaten kayıtlı görünüyor. Yine de kaydetmek için onay verin.",
+      needsDuplicateConsent: true,
+    };
   }
   // Zaten kayıtlı geçmiş satırları tekrar oluşturulmaz
   const historyRows = input.options.historyRows.filter((n) => !dup.historyExisting[n]);
@@ -278,7 +317,9 @@ export async function confirmImport(
     p_payload: payload,
   });
   if (error || !examId) {
-    return { ok: false, status: 500, message: "Kayıt tamamlanamadı; hiçbir değişiklik yapılmadı. Lütfen tekrar deneyin." };
+    const mapped = mapConfirmError(error);
+    if (!mapped) logError("confirm_import_failed", error);
+    return mapped ?? { ok: false, status: 500, message: "Kayıt tamamlanamadı; hiçbir değişiklik yapılmadı. Lütfen tekrar deneyin." };
   }
 
   track("exam_import_confirmed", { source: view.extraction.source_kind, history: historyRows.length });
@@ -286,10 +327,22 @@ export async function confirmImport(
 
   try {
     await recomputeRecommendations(ctx.supabase, ctx.profileId);
-  } catch {
+  } catch (e) {
     // Öneri hesaplaması kaydı geri almaz; bir sonraki işlemde yeniden denenir.
+    logError("recommendations_recompute_failed", e);
   }
   return { ok: true, examId: examId as string };
+}
+
+/** confirm_import RPC'sinin iş kuralı hataları kullanıcıya anlamlı durum koduyla döner. */
+function mapConfirmError(error: { message?: string; code?: string } | null): ConfirmResult | null {
+  const msg = error?.message ?? "";
+  if (msg.includes("import_not_confirmable")) return { ok: false, status: 409, message: "Bu içe aktarma artık onaylanamaz." };
+  if (msg.includes("upgrade_target_invalid")) return { ok: false, status: 409, message: "Tamamlanacak özet kayıt bulunamadı." };
+  if (msg.includes("import_not_found")) return { ok: false, status: 404, message: "İçe aktarma bulunamadı." };
+  if (msg.includes("topic_not_owned")) return { ok: false, status: 422, message: "Gönderilen konu bilgisi geçersiz." };
+  if (error?.code === "23514") return { ok: false, status: 422, message: "Değerlerden biri geçerli aralığın dışında; lütfen kontrol edin." };
+  return null;
 }
 
 /** İçe aktarmayı iptal eder; bağlanmamış PDF ve kaydı silinir. */

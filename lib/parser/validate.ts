@@ -1,6 +1,6 @@
 import { computeNet, netsMatch } from "@/lib/domain/net";
 import { formatNet } from "@/lib/domain/numbers";
-import { childrenOf, SUBJECT_BY_CODE, subjectName } from "@/lib/domain/subjects";
+import { childrenOf, SCORE_TYPES, SUBJECT_BY_CODE, subjectName } from "@/lib/domain/subjects";
 import type { ExamDraft, SubjectRow } from "./types";
 
 export type Issue = {
@@ -17,15 +17,24 @@ function label(row: SubjectRow) {
   return row.subject_code ? subjectName(row.subject_code) : (row.source_subject_name ?? "Ders");
 }
 
+/** Sınav tarihleri Türkiye saatine göredir; UTC kullanmak 00:00–03:00 arasında bugünü "gelecek" sayar. */
+export function todayInIstanbul(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(now);
+}
+
 /** Kaydetmeden önce çalışan tutarlılık kontrolleri. `error` seviyesindekiler kaydı engeller. */
 export function validateDraft(draft: ExamDraft, opts: { today?: string } = {}): Issue[] {
   const issues: Issue[] = [];
   const { exam } = draft;
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const today = opts.today ?? todayInIstanbul();
 
   // --- Başlık -------------------------------------------------------------
   if (!exam.exam_type) issues.push({ level: "error", path: "exam.exam_type", message: "Sınav türünü (TYT/AYT) seçin." });
   if (!exam.exam_name?.trim()) issues.push({ level: "error", path: "exam.exam_name", message: "Sınav adı gerekli." });
+  else if (exam.exam_name.trim().length > 200) issues.push({ level: "error", path: "exam.exam_name", message: "Sınav adı en fazla 200 karakter olabilir." });
+  if (exam.score_type && !(SCORE_TYPES as readonly string[]).includes(exam.score_type)) {
+    issues.push({ level: "error", path: "exam.score_type", message: `Puan türü ${SCORE_TYPES.join(", ")} değerlerinden biri olmalı.` });
+  }
   if (!exam.exam_date) {
     issues.push({ level: "error", path: "exam.exam_date", message: "Geçerli bir sınav tarihi girin." });
   } else if (exam.exam_date > today) {

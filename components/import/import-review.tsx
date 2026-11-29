@@ -17,7 +17,7 @@ import { recalcManual } from "@/lib/import/manual";
 import type { DuplicateInfo } from "@/lib/import/service";
 import { computeNet, netsMatch } from "@/lib/domain/net";
 import { formatDate, formatInt, formatNet } from "@/lib/domain/numbers";
-import { childrenOf, SUBJECT_BY_CODE, subjectName, subjectsFor, type ExamType } from "@/lib/domain/subjects";
+import { childrenOf, SCORE_TYPES, SUBJECT_BY_CODE, subjectName, subjectsFor, type ExamType } from "@/lib/domain/subjects";
 import type { Confidence, ExamDraft, QuestionRow, SubjectRow } from "@/lib/parser/types";
 import { validateDraft, type Issue } from "@/lib/parser/validate";
 import { cn } from "@/lib/utils";
@@ -175,6 +175,16 @@ export function ImportReview(props: Props) {
                 <input type="checkbox" checked={allowDuplicate} onChange={(e) => setAllowDuplicate(e.target.checked)} />
                 Farklı bir sınav olduğunu doğruluyorum, yine de yeni kayıt oluştur
               </label>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {!editing && !hasDuplicate && (duplicates?.pendingSameFile ?? 0) > 0 && (
+          <Alert>
+            <InfoIcon />
+            <AlertTitle>Bu dosya onay bekleyen başka bir yüklemede de var</AlertTitle>
+            <AlertDescription>
+              Aynı PDF&apos;i ikinci kez yüklemiş olabilirsiniz. Bu kaydı tamamlarsanız diğer yüklemeyi iptal edin.
             </AlertDescription>
           </Alert>
         )}
@@ -355,7 +365,17 @@ export function ImportReview(props: Props) {
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="Puan türü" htmlFor="score_type">
-              <Input id="score_type" value={draft.exam.score_type ?? ""} onChange={(e) => setExam("score_type", e.target.value || null)} />
+              <NativeSelect id="score_type" value={draft.exam.score_type ?? ""} onChange={(e) => setExam("score_type", e.target.value || null)}>
+                <option value="">Belirtilmedi</option>
+                {SCORE_TYPES.filter((t) => (draft.exam.exam_type === "AYT" ? t !== "TYT" : draft.exam.exam_type === "TYT" ? t === "TYT" : true)).map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+                {draft.exam.score_type && !(SCORE_TYPES as readonly string[]).includes(draft.exam.score_type) ? (
+                  <option value={draft.exam.score_type}>{draft.exam.score_type} (geçersiz)</option>
+                ) : null}
+              </NativeSelect>
             </Field>
             <Field label="Puan" htmlFor="score">
               <NumInput label="Puan" value={draft.exam.score} onChange={(v) => setExam("score", v)} className="text-left" />

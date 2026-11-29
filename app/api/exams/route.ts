@@ -2,24 +2,24 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { parseFilters } from "@/lib/analytics/filters";
 import { applyFilters } from "@/lib/analytics/series";
-import { badRequest, getApiContext, unauthorized } from "@/lib/auth/api";
+import { badRequest, getApiContext, unauthorized, withErrorHandling } from "@/lib/auth/api";
 import { loadExamsWithSubjects } from "@/lib/data/exams";
 import { confirmImport, createManualImport } from "@/lib/import/service";
 import { examDraftSchema } from "@/lib/parser/types";
 
 /** GET /api/exams?type=TYT&from=…&to=…&last=5 — en yeniden en eskiye */
-export async function GET(request: NextRequest) {
+export const GET = withErrorHandling("exams_get", async (request: NextRequest) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const filters = parseFilters(Object.fromEntries(request.nextUrl.searchParams));
   const exams = applyFilters(await loadExamsWithSubjects(ctx.supabase, ctx.profileId), filters).reverse();
   return NextResponse.json({ exams });
-}
+});
 
 const createSchema = z.object({ draft: examDraftSchema, allowDuplicate: z.boolean().default(false) });
 
 /** POST /api/exams — elle sınav kaydı (aynı doğrulama ve transaction akışı kullanılır) */
-export async function POST(request: NextRequest) {
+export const POST = withErrorHandling("exams_post", async (request: NextRequest) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const body = createSchema.safeParse(await request.json().catch(() => null));
@@ -37,4 +37,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "create_failed", message: result.message, issues: result.issues }, { status: result.status });
   }
   return NextResponse.json({ examId: result.examId }, { status: 201 });
-}
+});

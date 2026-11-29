@@ -1,5 +1,7 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
+import { logError } from "@/lib/telemetry";
 import { createClient } from "@/lib/supabase/server";
 
 export type ApiContext = {
@@ -44,4 +46,20 @@ export function serverError(message = "İşlem tamamlanamadı.") {
 /** Rota parametresindeki kimliğin UUID biçiminde olduğunu doğrular. */
 export function isUuid(v: string) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+}
+
+/**
+ * Rota işleyicisini sarar: beklenmeyen hatalar HTML hata sayfası yerine JSON 500
+ * olarak döner ve teknik ayrıntı yalnızca sunucu loguna yazılır.
+ */
+export function withErrorHandling<A extends unknown[]>(name: string, handler: (...args: A) => Promise<Response>) {
+  return async (...args: A): Promise<Response> => {
+    try {
+      return await handler(...args);
+    } catch (e) {
+      unstable_rethrow(e);
+      logError(`api_${name}_failed`, e);
+      return serverError();
+    }
+  };
 }

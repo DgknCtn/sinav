@@ -8,7 +8,7 @@ Bu belge PRD §10.3 ve MVP tamamlanma tanımının 14. maddesini karşılar.
 |---|---|---|
 | Öğrenci profili, sınavlar, ders ve soru sonuçları, konular, hedefler, öneriler, düzeltme geçmişi | Supabase Postgres (`public` şeması) | Tüm tablolarda RLS açık; erişim `student_profiles.owner_user_id = auth.uid()` ile sınırlı |
 | Yüklenen PDF dosyaları | Supabase Storage, özel `exam-pdfs` bucket'ı, `<user_id>/<document_id>.pdf` | Herkese açık bağlantı yok; indirme 60 sn'lik imzalı URL ile |
-| İçe aktarma ara sonuçları (`import_jobs.extracted_data`) | Postgres | Öğrenci adı/numarası içerir; sınav onaylandıktan **30 gün** sonra bir sonraki yüklemede `NULL` yapılır |
+| İçe aktarma ara sonuçları (`import_jobs.extracted_data`) | Postgres | Öğrenci adı/numarası içerir; onaylanan işlerde **30 gün** sonra, onaylanmadan bırakılan işlerde oluşturulduktan **30 gün** sonra her gece 03:17'de çalışan `pg_cron` işi (`purge_stale_import_data`) ile `NULL` yapılır. 30 günden eski onaylanmamış işler bir sonraki yüklemede PDF'leriyle birlikte iptal edilir |
 | Oturum | Supabase Auth çerezleri | Çıkışta sonlandırılır |
 | Uygulama logları | Barındırma platformu | Yalnızca olay adı ve teknik sayılar; PDF metni, ad, parola tutulmaz (`lib/telemetry.ts`) |
 

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { badRequest, getApiContext, isUuid, notFound, unauthorized } from "@/lib/auth/api";
+import { badRequest, getApiContext, isUuid, notFound, unauthorized, withErrorHandling } from "@/lib/auth/api";
 import { setRecommendationStatus } from "@/lib/topics/service";
 
 const bodySchema = z.object({
@@ -8,7 +8,7 @@ const bodySchema = z.object({
   priority: z.number().min(0).max(5).optional(),
 });
 
-export async function PATCH(request: NextRequest, { params }: RouteContext<"/api/recommendations/[id]">) {
+export const PATCH = withErrorHandling("recommendations_id_patch", async (request: NextRequest, { params }: RouteContext<"/api/recommendations/[id]">) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const { id } = await params;
@@ -17,4 +17,4 @@ export async function PATCH(request: NextRequest, { params }: RouteContext<"/api
   if (!body.success) return badRequest("Geçersiz istek gövdesi.");
   const ok = await setRecommendationStatus(ctx, id, body.data.status, body.data.priority);
   return ok ? NextResponse.json({ id, status: body.data.status }) : notFound();
-}
+});

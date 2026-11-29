@@ -413,7 +413,11 @@ export function namesLikelySame(a: string, b: string): boolean {
   const x = normalizeName(a);
   const y = normalizeName(b);
   if (!x || !y) return false;
-  return x === y || x.startsWith(y) || y.startsWith(x);
+  if (x === y) return true;
+  const [short, long] = x.length <= y.length ? [x, y] : [y, x];
+  if (!long.startsWith(short)) return false;
+  // "deneme 1" ile "deneme 10" aynı sınav değildir: sayı ortadan bölünemez
+  return !(/\d$/.test(short) && /^\d/.test(long.slice(short.length)));
 }
 
 // ---------------------------------------------------------------------------

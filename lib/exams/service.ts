@@ -8,6 +8,7 @@ import { diffDrafts } from "@/lib/import/payload";
 import { PDF_BUCKET } from "@/lib/import/service";
 import { examDraftSchema } from "@/lib/parser/types";
 import { hasBlockingIssues, validateDraft, type Issue } from "@/lib/parser/validate";
+import { logError } from "@/lib/telemetry";
 import { examToDraft } from "./draft";
 
 type Ctx = Pick<ApiContext, "supabase" | "profileId">;
@@ -45,7 +46,11 @@ export async function updateExam(ctx: Ctx, examId: string, rawDraft: unknown, re
     },
   });
   // Başarısız güncelleme transaction içinde geri alınır; eski geçerli veri korunur.
-  if (error) return { ok: false, status: 500, message: "Değişiklikler kaydedilemedi; mevcut kayıt korunuyor. Lütfen tekrar deneyin." };
+  if (error) {
+    logError("exam_update_failed", error);
+    return { ok: false, status: 500, message: "Değişiklikler kaydedilemedi; mevcut kayıt korunuyor. Lütfen tekrar deneyin." };
+  }
+  await refreshRecommendations(ctx);
   return { ok: true, changed: true };
 }
 
@@ -61,7 +66,9 @@ export async function deleteExam(ctx: Ctx, examId: string, deletePdf: boolean): 
   if (deletePdf) {
     const { data: docs } = await ctx.supabase.from("uploaded_documents").select("id, storage_key").eq("exam_id", examId);
     if (docs?.length) {
-      await ctx.supabase.storage.from(PDF_BUCKET).remove(docs.map((d: { storage_key: string }) => d.storage_key));
+      const removed = await ctx.supabase.storage.from(PDF_BUCKET).remove(docs.map((d: { storage_key: string }) => d.storage_key));
+      // Dosya silinemezse kayıt tutulur; böylece PDF sahipsiz kalmaz ve tekrar silinebilir.
+      if (removed.error) throw new Error("PDF silinemedi; sınav silinmedi. Lütfen tekrar deneyin.");
       await ctx.supabase.from("uploaded_documents").delete().in("id", docs.map((d: { id: string }) => d.id));
     }
   }
@@ -74,7 +81,8 @@ export async function deleteExam(ctx: Ctx, examId: string, deletePdf: boolean): 
 export async function refreshRecommendations(ctx: Ctx) {
   try {
     await recomputeRecommendations(ctx.supabase, ctx.profileId);
-  } catch {
+  } catch (e) {
     // Öneri hesaplaması ana işlemi bozmaz; bir sonraki işlemde yeniden denenir.
+    logError("recommendations_recompute_failed", e);
   }
 }

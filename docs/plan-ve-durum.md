@@ -17,7 +17,7 @@ _Son güncelleme: 2026-10-12_
 | AYT | Örnek PDF gelene kadar elle giriş; ders kataloğu ÖSYM test yapısına göre hazır |
 | Dosya sınırı | 4 MB (Vercel 4,5 MB istek sınırı; gerçek rapor ~120 KB) |
 | Hedefe mesafe | Yalnızca ÖSYM eşdeğer sıralamasıyla hesaplanır (deneme sıralaması farklı katılımcı grubu) |
-| Öneri kuralı | `topic-rule-v1`: son 5 deneme, konu başına ≥ 2 soru, skor = yanlış oranı + 0,7 × boş oranı (+0,2 son denemede kaçırıldıysa), eşik 0,5 |
+| Öneri kuralı | `topic-rule-v2`: TYT ve AYT için ayrı son 5 deneme, konu başına ≥ 2 soru, skor = yanlış oranı + 0,7 × boş oranı (+0,2 son denemede kaçırıldıysa), eşik 0,5; kullanıcı önceliği korunur, tamamlanan konu sonraki denemede kaçırılırsa yeniden açılır |
 
 ## Aşamalar
 

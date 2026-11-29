@@ -28,7 +28,7 @@ export async function confirmImportAction(input: {
     allowDuplicate: input.allowDuplicate,
   });
   if (!result.ok) {
-    return { message: result.message, issues: result.issues, needsDuplicateConsent: result.status === 409 };
+    return { message: result.message, issues: result.issues, needsDuplicateConsent: result.needsDuplicateConsent === true };
   }
   revalidatePath("/", "layout");
   redirect(`/exams/${result.examId}?saved=1`);

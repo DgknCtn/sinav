@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { badRequest, getApiContext, isUuid, notFound, unauthorized } from "@/lib/auth/api";
+import { badRequest, getApiContext, isUuid, notFound, unauthorized, withErrorHandling } from "@/lib/auth/api";
 import { confirmImport } from "@/lib/import/service";
 
 const bodySchema = z.object({
@@ -11,7 +11,7 @@ const bodySchema = z.object({
 });
 
 /** POST /api/imports/{id}/confirm — doğrulanmış taslağı kalıcı sınav kaydına dönüştürür. */
-export async function POST(request: NextRequest, { params }: RouteContext<"/api/imports/[id]/confirm">) {
+export const POST = withErrorHandling("imports_id_confirm_post", async (request: NextRequest, { params }: RouteContext<"/api/imports/[id]/confirm">) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const { id } = await params;
@@ -32,4 +32,4 @@ export async function POST(request: NextRequest, { params }: RouteContext<"/api/
     );
   }
   return NextResponse.json({ examId: result.examId, status: "completed" });
-}
+});

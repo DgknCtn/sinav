@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getApiContext, isUuid, notFound, unauthorized } from "@/lib/auth/api";
+import { getApiContext, isUuid, notFound, unauthorized, withErrorHandling } from "@/lib/auth/api";
 import { PDF_BUCKET } from "@/lib/import/service";
 
 /**
  * Yetkili PDF indirme: dosya sahibinin oturumu doğrulanır, 60 saniyelik imzalı URL'ye yönlendirilir.
  */
-export async function GET(_req: NextRequest, { params }: RouteContext<"/api/documents/[id]/download">) {
+export const GET = withErrorHandling("documents_id_download_get", async (_req: NextRequest, { params }: RouteContext<"/api/documents/[id]/download">) => {
   const ctx = await getApiContext();
   if (!ctx) return unauthorized();
   const { id } = await params;
@@ -27,4 +27,4 @@ export async function GET(_req: NextRequest, { params }: RouteContext<"/api/docu
   const res = NextResponse.redirect(data.signedUrl, 302);
   res.headers.set("Cache-Control", "private, no-store");
   return res;
-}
+});

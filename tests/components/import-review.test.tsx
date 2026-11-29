@@ -45,6 +45,7 @@ describe("doğrulama ekranı", () => {
         parserWarnings: parsed.warnings,
         duplicates: {
           sameFile: [],
+          pendingSameFile: 0,
           likely: [{ id: "x", exam_name: "MİKROORİJİNAL TYT-1", exam_date: "2026-10-09", source_kind: "pdf" }],
           upgradeCandidate: null,
           historyExisting: { 2: "y" },
