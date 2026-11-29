@@ -1,14 +1,30 @@
+import { z } from "zod";
+
+const schema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.url({ protocol: /^https?$/ }),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(20),
+});
+
+const MISSING =
+  "Supabase ortam değişkenleri eksik veya hatalı: NEXT_PUBLIC_SUPABASE_URL ve NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY tanımlanmalı (.env.example dosyasına bakın).";
+
 export function getSupabaseEnv() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key =
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // NEXT_PUBLIC_* değişkenleri derlemede satır içine yazıldığından tek tek okunur.
+  const parsed = schema.safeParse({
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
+  if (!parsed.success) throw new Error(MISSING);
+  return { url: parsed.data.NEXT_PUBLIC_SUPABASE_URL, key: parsed.data.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY };
+}
 
-  if (!url || !key) {
-    throw new Error(
-      "Supabase ortam değişkenleri eksik: NEXT_PUBLIC_SUPABASE_URL ve NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY tanımlanmalı (.env.example dosyasına bakın).",
-    );
+/** Şifre sıfırlama bağlantıları için kök adres; üretimde tanımsız bırakılamaz. */
+export function getSiteUrl() {
+  const value = process.env.NEXT_PUBLIC_SITE_URL;
+  if (value) return value.replace(/\/+$/, "");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("NEXT_PUBLIC_SITE_URL üretimde tanımlanmalı (ör. https://sinav.example.com).");
   }
-
-  return { url, key };
+  return "http://localhost:3000";
 }

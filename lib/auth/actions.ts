@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getSiteUrl } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { safeRedirectPath } from "./redirect";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -11,11 +13,6 @@ const loginSchema = z.object({
   password: z.string().min(1, "Parola gerekli."),
   next: z.string().optional(),
 });
-
-function safeNext(next: string | undefined) {
-  // Açık yönlendirmeyi engelle: yalnızca uygulama içi yollar
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
@@ -28,7 +25,7 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   });
   if (error) return { error: "E-posta veya parola hatalı." };
 
-  redirect(safeNext(parsed.data.next));
+  redirect(safeRedirectPath(parsed.data.next));
 }
 
 export async function signOut() {
@@ -46,7 +43,7 @@ export async function requestPasswordReset(
   const parsed = forgotSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const siteUrl = getSiteUrl();
   const supabase = await createClient();
   await supabase.auth.resetPasswordForEmail(parsed.data.email, {
     redirectTo: `${siteUrl}/auth/confirm?next=/reset-password`,
