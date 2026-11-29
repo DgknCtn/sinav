@@ -18,6 +18,16 @@ const profileSchema = z.object({
     .refine((v) => v === null || (Number.isInteger(v) && v >= 2020 && v <= 2100), { message: "Geçerli bir yıl girin." }),
   institution_name: z.string().trim().max(120).transform((v) => v || null),
   class_name: z.string().trim().max(120).transform((v) => v || null),
+  default_score_type: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || ["SAY", "EA", "SÖZ", "DİL"].includes(v), { message: "Geçerli bir puan türü seçin." }),
+  yks_date: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), { message: "Geçerli bir YKS tarihi girin." }),
 });
 
 export async function updateProfileAction(_prev: FormState, formData: FormData): Promise<FormState> {

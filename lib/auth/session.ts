@@ -28,7 +28,7 @@ export const requireProfile = cache(async () => {
   const ctx = await requireUser();
   const { data: profile, error } = await ctx.supabase
     .from("student_profiles")
-    .select("id, display_name, exam_year, institution_name, class_name")
+    .select("id, display_name, exam_year, institution_name, class_name, default_score_type, yks_date")
     .eq("owner_user_id", ctx.userId)
     .order("created_at", { ascending: true })
     .limit(1)

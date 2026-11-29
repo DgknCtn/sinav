@@ -22,6 +22,11 @@ const profileSchema = z.object({
     }),
   institution_name: optionalText,
   class_name: optionalText,
+  default_score_type: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || ["SAY", "EA", "SÖZ", "DİL"].includes(v), { message: "Geçerli bir puan türü seçin." }),
 });
 
 export async function createProfile(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -44,5 +49,5 @@ export async function createProfile(_prev: FormState, formData: FormData): Promi
     if (error) return { error: "Profil kaydedilemedi. Lütfen tekrar deneyin." };
   }
 
-  redirect("/");
+  redirect("/?welcome=1");
 }

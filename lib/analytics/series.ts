@@ -177,7 +177,10 @@ export function strengths(exams: ExamWithSubjects[], type: ExamType) {
     .filter((s) => childrenOf(s.code).length === 0 && s.average != null && s.questionCount > 0)
     .map((s) => ({ ...s, ratio: round2((s.average! / s.questionCount) * 100) }))
     .sort((a, b) => b.ratio - a.ratio);
-  return { strong: stats.slice(0, 3), weak: stats.slice(-3).reverse() };
+  // Az dersli türlerde (ör. yalnızca SAY testleri) aynı ders iki listede birden görünmez
+  const strongN = Math.min(3, Math.ceil(stats.length / 2));
+  const weakN = Math.min(3, stats.length - strongN);
+  return { strong: stats.slice(0, strongN), weak: stats.slice(stats.length - weakN).reverse() };
 }
 
 // ---------------------------------------------------------------------------
