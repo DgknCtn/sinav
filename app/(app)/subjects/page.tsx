@@ -12,6 +12,7 @@ import { Delta } from "@/components/common/status-text";
 import { parseFilters } from "@/lib/analytics/filters";
 import { applyFilters, subjectStats } from "@/lib/analytics/series";
 import { requireProfile } from "@/lib/auth/session";
+import { cn } from "@/lib/utils";
 import { loadExamsWithSubjects } from "@/lib/data/exams";
 import { formatNet } from "@/lib/domain/numbers";
 import { childrenOf, subjectName, type ExamType } from "@/lib/domain/subjects";
@@ -48,14 +49,34 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/subject
         title="Ders Analizi"
         description="Bir dersteki net artışı, o dersin her konusunda başarı arttığı anlamına gelmez; konu düzeyi için Konular sayfasına bakın."
       />
-      <FilterBar action="/subjects" filters={{ ...filters, type }} />
+      <FilterBar action="/subjects" filters={{ ...filters, type }} allowAllTypes={false} />
 
       <Card className="mb-6">
         <CardHeader>
           <CardTitle>{type} ders özeti</CardTitle>
           <CardDescription>Seçilen dönemdeki {exams.length} sınava göre. Değişim, son iki sınav arasındadır.</CardDescription>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent>
+          <ul className="divide-y md:hidden" aria-label={`${type} ders özeti`}>
+            {stats.map((s) => {
+              const group = s.parent === null;
+              return (
+                <li key={s.code} className={cn("flex items-center justify-between gap-3 py-2.5", !group && "pl-4")}>
+                  <div className="min-w-0">
+                    <p className={cn("truncate", group ? "font-semibold" : "text-sm")}>{s.name}</p>
+                    <p className="text-xs text-muted-foreground tabular-nums">
+                      en yüksek {formatNet(s.best)} · ort. {formatNet(s.average)} · {s.questionCount} soru
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className={cn("tabular-nums", group ? "text-lg font-semibold" : "font-medium")}>{formatNet(s.latest)}</p>
+                    <Delta className="text-xs" value={s.delta} />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[560px] text-sm">
             <caption className="sr-only">Ders bazlı son, en yüksek ve ortalama net</caption>
             <thead>
@@ -84,6 +105,7 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/subject
               })}
             </tbody>
           </table>
+          </div>
         </CardContent>
       </Card>
 

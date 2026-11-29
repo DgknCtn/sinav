@@ -9,11 +9,18 @@ import {
 } from "lucide-react";
 
 export const NAV_ITEMS = [
-  { href: "/", label: "Genel Bakış", icon: LayoutDashboardIcon },
-  { href: "/exams", label: "Sınavlarım", icon: ListIcon },
-  { href: "/subjects", label: "Ders Analizi", icon: BookOpenIcon },
-  { href: "/topics", label: "Konular", icon: ListChecksIcon },
-  { href: "/goals", label: "Hedefler", icon: TargetIcon },
-  { href: "/import", label: "Yeni Sınav Ekle", icon: FileUpIcon },
-  { href: "/settings", label: "Ayarlar", icon: SettingsIcon },
+  { href: "/", label: "Genel Bakış", short: "Özet", icon: LayoutDashboardIcon, mobile: "bar" },
+  { href: "/exams", label: "Sınavlarım", short: "Sınavlar", icon: ListIcon, mobile: "bar" },
+  { href: "/import", label: "Yeni Sınav Ekle", short: "Ekle", icon: FileUpIcon, mobile: "action" },
+  { href: "/topics", label: "Konular", short: "Konular", icon: ListChecksIcon, mobile: "bar" },
+  { href: "/subjects", label: "Ders Analizi", short: "Dersler", icon: BookOpenIcon, mobile: "more" },
+  { href: "/goals", label: "Hedefler", short: "Hedefler", icon: TargetIcon, mobile: "more" },
+  { href: "/settings", label: "Ayarlar", short: "Ayarlar", icon: SettingsIcon, mobile: "more" },
 ] as const;
+
+export type NavItem = (typeof NAV_ITEMS)[number];
+
+export function isActive(pathname: string | null, href: string) {
+  if (pathname == null) return false;
+  return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+}

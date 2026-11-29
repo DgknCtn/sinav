@@ -32,6 +32,28 @@ describe("doğrulama ekranı", () => {
     expect(html).toContain("Sınav adı gerekli.");
   });
 
+  it("elle TYT girişinde alt dersi olmayan Türkçe girilebilir, gruplar otomatik toplanır", async () => {
+    const { ImportReview } = await import("@/components/import/import-review");
+    const { manualDraft } = await import("@/lib/import/manual");
+    const html = render(
+      createElement(ImportReview, {
+        importId: "00000000-0000-0000-0000-000000000000",
+        sourceKind: "manual",
+        initialDraft: manualDraft("TYT"),
+        confidence: {},
+        parserWarnings: [],
+        duplicates: null,
+        pdfUrl: null,
+        filename: null,
+      }),
+    );
+    const input = (label: string) => html.match(new RegExp(`<input[^>]*aria-label="${label}"[^>]*>`))?.[0] ?? "";
+    expect(input("Türkçe D")).not.toMatch(/readonly/i);
+    expect(input("Fizik D")).not.toMatch(/readonly/i);
+    // Fen Bilimleri alt derslerden toplanır
+    expect(input("Fen Bilimleri D")).toMatch(/readonly/i);
+  });
+
   it.skipIf(!existsSync(FIXTURE))("gerçek PDF taslağı, mükerrer ve özet kayıt uyarılarıyla render edilir", async () => {
     const { ImportReview } = await import("@/components/import/import-review");
     const { parseEdesisPdf } = await import("@/lib/parser/edesis");

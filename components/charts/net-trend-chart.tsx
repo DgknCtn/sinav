@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useCoarsePointer, useIsCompact } from "@/hooks/use-media-query";
 import { formatDate, formatNet } from "@/lib/domain/numbers";
+import { cn } from "@/lib/utils";
 import { ChartTable } from "./chart-table";
 
 export type TrendSeries = { key: string; label: string; color: string };
 export type TrendDatum = { examId: string; date: string; name: string; partial: boolean } & Record<string, unknown>;
-
-const AXIS = { fontSize: 12, fill: "var(--muted-foreground)" };
 
 function shortDate(iso: string) {
   const [, m, d] = iso.split("-");
@@ -16,13 +18,15 @@ function shortDate(iso: string) {
 }
 
 /**
- * Sınavlar arası net eğilimi. Noktaya tıklamak sınav ayrıntısını açar.
- * Özet (geçmiş tablosu) kayıtları içi boş noktayla gösterilir.
+ * Sınavlar arası net eğilimi. Masaüstünde noktaya tıklamak, dokunmatik ekranda aynı
+ * sınava ikinci kez dokunmak sınav ayrıntısını açar. Özet (geçmiş tablosu) kayıtları
+ * içi boş noktayla gösterilir. Çok serili grafikte seriler lejanttan gizlenebilir;
+ * renk seriye bağlıdır, gizleme kalan serilerin rengini değiştirmez.
  */
 export function NetTrendChart({
   data,
   series,
-  height = 260,
+  height,
   caption,
 }: {
   data: TrendDatum[];
@@ -31,7 +35,13 @@ export function NetTrendChart({
   caption: string;
 }) {
   const router = useRouter();
+  const compact = useIsCompact();
+  const coarse = useCoarsePointer();
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [armed, setArmed] = useState<number | null>(null);
   const single = series.length === 1;
+  const visible = series.filter((s) => !hidden.has(s.key));
+  const axis = { fontSize: compact ? 11 : 12, fill: "var(--muted-foreground)" };
 
   if (data.length === 1) {
     const d = data[0];
@@ -43,6 +53,19 @@ export function NetTrendChart({
     );
   }
 
+  const toggle = (key: string) =>
+    setHidden((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else if (series.length - next.size > 1) next.add(key); // en az bir seri görünür kalır
+      return next;
+    });
+
+  const open = (i: number) => {
+    const d = data[i];
+    if (d) router.push(`/exams/${d.examId}`);
+  };
+
   const renderDot = (color: string) =>
     function Dot(raw: unknown) {
       const { cx, cy, payload, value } = raw as { cx?: number; cy?: number; payload?: TrendDatum; value?: number | null };
@@ -52,12 +75,10 @@ export function NetTrendChart({
         <circle
           cx={cx}
           cy={cy}
-          r={4.5}
+          r={compact ? 4 : 4.5}
           stroke={partial ? color : "var(--card)"}
           strokeWidth={2}
           fill={partial ? "var(--card)" : color}
-          style={{ cursor: "pointer" }}
-          onClick={() => payload && router.push(`/exams/${payload.examId}`)}
         />
       );
     };
@@ -65,25 +86,64 @@ export function NetTrendChart({
   return (
     <figure className="space-y-3">
       {!single && (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Seriler">
-          {series.map((s) => (
-            <li key={s.key} className="flex items-center gap-1.5">
-              <span aria-hidden className="inline-block h-0.5 w-4 rounded" style={{ background: s.color }} />
-              {s.label}
+        <ul className="flex flex-wrap gap-1.5 text-xs" aria-label="Seriler">
+          {series.map((s) => {
+            const on = !hidden.has(s.key);
+            return (
+              <li key={s.key}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(s.key)}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 transition-colors",
+                    on ? "text-foreground" : "text-muted-foreground line-through opacity-70",
+                  )}
+                >
+                  <span aria-hidden className="inline-block h-0.5 w-3.5 rounded" style={{ background: on ? s.color : "var(--muted-foreground)" }} />
+                  {s.label}
+                </button>
+              </li>
+            );
+          })}
+          {data.some((d) => d.partial) ? (
+            <li className="flex h-8 items-center gap-1.5 px-1 text-muted-foreground">
+              <span aria-hidden className="inline-block size-2.5 rounded-full border-2 border-muted-foreground" />
+              Özet kayıt
             </li>
-          ))}
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block size-2.5 rounded-full border-2 border-muted-foreground" />
-            Özet kayıt
-          </li>
+          ) : null}
         </ul>
       )}
-      <div style={{ height }} role="img" aria-label={caption}>
+      <div style={{ height: height ?? (compact ? 220 : 260) }} role="img" aria-label={caption} className="cursor-pointer">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
+          <LineChart
+            data={data}
+            margin={{ top: 8, right: compact ? 8 : 16, bottom: 0, left: compact ? -16 : -8 }}
+            onClick={(state) => {
+              const raw = state?.activeTooltipIndex;
+              const i = raw == null ? null : Number(raw);
+              if (i == null || Number.isNaN(i)) return;
+              // Dokunmatikte ilk dokunuş ayrıntıyı gösterir, aynı sınava ikinci dokunuş açar
+              if (!coarse || armed === i) open(i);
+              else setArmed(i);
+            }}
+          >
             <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-            <XAxis dataKey="date" tickFormatter={shortDate} tick={AXIS} tickLine={false} axisLine={{ stroke: "var(--chart-grid)" }} minTickGap={16} />
-            <YAxis tick={AXIS} tickLine={false} axisLine={false} width={44} tickFormatter={(v: number) => formatNet(v).replace(",00", "")} />
+            <XAxis
+              dataKey="date"
+              tickFormatter={shortDate}
+              tick={axis}
+              tickLine={false}
+              axisLine={{ stroke: "var(--chart-grid)" }}
+              minTickGap={compact ? 24 : 16}
+            />
+            <YAxis
+              tick={axis}
+              tickLine={false}
+              axisLine={false}
+              width={compact ? 40 : 44}
+              tickFormatter={(v: number) => formatNet(v).replace(",00", "")}
+            />
             <Tooltip
               cursor={{ stroke: "var(--muted-foreground)", strokeDasharray: "3 3" }}
               content={({ active, payload }) => {
@@ -96,7 +156,7 @@ export function NetTrendChart({
                       {formatDate(d.date)}
                       {d.partial ? " · özet kayıt" : ""}
                     </p>
-                    {series.map((s) => (
+                    {visible.map((s) => (
                       <p key={s.key} className="flex items-center justify-between gap-4 text-foreground">
                         <span className="flex items-center gap-1.5">
                           <span aria-hidden className="inline-block size-2 rounded-full" style={{ background: s.color }} />
@@ -105,11 +165,14 @@ export function NetTrendChart({
                         <span className="tabular-nums">{formatNet(d[s.key] as number | null)}</span>
                       </p>
                     ))}
+                    <p className="mt-1.5 border-t pt-1.5 text-muted-foreground">
+                      {coarse ? "Açmak için tekrar dokunun" : "Açmak için tıklayın"}
+                    </p>
                   </div>
                 );
               }}
             />
-            {series.map((s) => (
+            {visible.map((s) => (
               <Line
                 key={s.key}
                 type="linear"
@@ -119,7 +182,7 @@ export function NetTrendChart({
                 strokeWidth={2}
                 connectNulls
                 dot={renderDot(s.color)}
-                activeDot={{ r: 6, stroke: "var(--card)", strokeWidth: 2, style: { cursor: "pointer" } }}
+                activeDot={{ r: 6, stroke: "var(--card)", strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             ))}
@@ -129,7 +192,14 @@ export function NetTrendChart({
       <ChartTable
         caption={caption}
         columns={["Tarih", "Sınav", ...series.map((s) => s.label)]}
-        rows={data.map((d) => [formatDate(d.date), `${d.name}${d.partial ? " (özet)" : ""}`, ...series.map((s) => formatNet(d[s.key] as number | null))])}
+        rows={data.map((d) => [
+          formatDate(d.date),
+          <Link key="n" href={`/exams/${d.examId}`} className="underline-offset-4 hover:underline">
+            {d.name}
+            {d.partial ? " (özet)" : ""}
+          </Link>,
+          ...series.map((s) => formatNet(d[s.key] as number | null)),
+        ])}
       />
     </figure>
   );

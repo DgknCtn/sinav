@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppHeader } from "@/components/app/app-header";
+import { MobileTabBar } from "@/components/app/app-nav";
 import { DashboardSkeleton } from "@/components/app/page-skeletons";
 import { requireProfile } from "@/lib/auth/session";
 
@@ -24,11 +25,12 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           </Suspense>
         }
       />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-[calc(6rem+env(safe-area-inset-bottom))] md:py-8">
         <Suspense fallback={<DashboardSkeleton />}>
           <ProfileGate>{children}</ProfileGate>
         </Suspense>
       </main>
+      <MobileTabBar />
     </div>
   );
 }

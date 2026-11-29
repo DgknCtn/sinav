@@ -9,7 +9,7 @@ export type DybDatum = { date: string; name: string; correct: number | null; inc
 const SEGMENTS = [
   { key: "correct", label: "Doğru", color: "var(--chart-1)" },
   { key: "incorrect", label: "Yanlış", color: "var(--chart-2)" },
-  { key: "blank", label: "Boş", color: "var(--muted-foreground)" },
+  { key: "blank", label: "Boş", color: "var(--chart-neutral)" },
 ] as const;
 
 const AXIS = { fontSize: 11, fill: "var(--muted-foreground)" };
@@ -63,7 +63,7 @@ export function DybBarChart({ data, caption, height = 180 }: { data: DybDatum[];
                 stackId="dyb"
                 fill={s.color}
                 stroke="var(--card)"
-                strokeWidth={1}
+                strokeWidth={2}
                 radius={i === SEGMENTS.length - 1 ? [4, 4, 0, 0] : 0}
                 isAnimationActive={false}
               />

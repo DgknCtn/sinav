@@ -4,6 +4,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { UploadForm } from "@/components/import/upload-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ImportSteps } from "@/components/import/import-steps";
 import { startManualImportAction } from "@/lib/import/actions";
 
 export const metadata: Metadata = { title: "Yeni Sınav Ekle" };
@@ -15,6 +16,7 @@ export default function ImportPage() {
         title="Yeni Sınav Ekle"
         description="Edesis'ten indirdiğiniz sonuç PDF'ini yükleyin; çıkarılan değerleri kaydetmeden önce kontrol edeceksiniz."
       />
+      <ImportSteps current={1} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <Card>
           <CardHeader>

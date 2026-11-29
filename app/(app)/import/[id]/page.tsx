@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PageHeader } from "@/components/app/page-header";
 import { ImportReview } from "@/components/import/import-review";
+import { ImportSteps } from "@/components/import/import-steps";
 import { buttonVariants } from "@/components/ui/button";
 import { isUuid } from "@/lib/auth/api";
 import { requireProfile } from "@/lib/auth/session";
@@ -47,6 +48,7 @@ export default async function ImportReviewPage({ params }: PageProps<"/import/[i
             : "PDF'den çıkarılan değerleri kontrol edin. Hiçbir sonuç sizin onayınız olmadan kaydedilmez."
         }
       />
+      {view.examId ? null : <ImportSteps current={2} manual={manual} />}
       <ImportReview
         importId={view.id}
         sourceKind={view.extraction.source_kind}

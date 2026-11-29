@@ -21,6 +21,7 @@ import { childrenOf, SCORE_TYPES, SUBJECT_BY_CODE, subjectName, subjectsFor, typ
 import type { Confidence, ExamDraft, QuestionRow, SubjectRow } from "@/lib/parser/types";
 import { validateDraft, type Issue } from "@/lib/parser/validate";
 import { cn } from "@/lib/utils";
+import { QuestionResults } from "@/components/exams/question-results";
 import { NumInput } from "./num-input";
 
 type Props = {
@@ -36,6 +37,10 @@ type Props = {
   pdfUrl: string | null;
   filename: string | null;
 };
+
+/** Ders satırı ızgarası (md ve üstü). Dar ekranda satırlar 4 sütunlu karta döner. */
+const GRID_PDF = "md:grid-cols-[minmax(9rem,1fr)_repeat(4,4.25rem)_5rem_4.5rem_4rem]";
+const GRID_MANUAL = "md:grid-cols-[minmax(9rem,1fr)_repeat(4,4.25rem)_5rem]";
 
 const COUNT_FIELDS = [
   ["question_count", "Soru"],
@@ -127,8 +132,22 @@ export function ImportReview(props: Props) {
   const historyCount = draft.history.filter((h) => historyRows.includes(h.row_no) && !h.is_current).length;
 
   return (
-    <div className={cn("grid gap-6", pdfUrl && "lg:grid-cols-[minmax(0,1fr)_420px]")}>
+    <div className={cn("grid gap-6", pdfUrl && "xl:grid-cols-[minmax(0,1fr)_400px]")}>
       <div className="min-w-0 space-y-6">
+        {pdfUrl ? (
+          <a
+            href={pdfUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm hover:bg-muted/50 xl:hidden"
+          >
+            <span className="min-w-0">
+              <span className="block font-medium">PDF&apos;i yeni sekmede aç</span>
+              <span className="block truncate text-xs text-muted-foreground">{filename ?? "Yüklenen dosya"} · değerleri karşılaştırmak için</span>
+            </span>
+            <ExternalLinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          </a>
+        ) : null}
         {parserWarnings.length > 0 && (
           <Alert>
             <InfoIcon />
@@ -248,112 +267,146 @@ export function ImportReview(props: Props) {
                 : "Sarı kenarlı hücreler PDF'de boştu ve D + Y + B = Soru kuralıyla türetildi. Net sütunu PDF'deki kaynak değerdir."}
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
-              <caption className="sr-only">Ders bazlı doğru, yanlış, boş ve net değerleri</caption>
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th scope="col" className="py-2 pr-2 font-medium">Ders</th>
-                  {COUNT_FIELDS.map(([, l]) => (
-                    <th key={l} scope="col" className="w-16 px-1 py-2 text-right font-medium">{l}</th>
-                  ))}
-                  <th scope="col" className="w-20 px-1 py-2 text-right font-medium">Net</th>
-                  <th scope="col" className="w-20 px-1 py-2 text-right font-medium">D − Y/4</th>
-                  {!manual && <th scope="col" className="w-16 px-1 py-2 text-right font-medium">Ort.</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {draft.subjects.map((row, i) => {
-                  const isGroup = row.is_group_total || (row.subject_code ? childrenOf(row.subject_code).length > 0 : false);
-                  const autoRow = manual && isGroup;
-                  const computed = computeNet(row.correct_count, row.incorrect_count);
-                  const mismatch = !netsMatch(row.net, computed);
-                  return (
-                    <tr key={`${row.subject_code}-${i}`} className={cn("border-b last:border-0", isGroup && "bg-muted/40 font-medium")}>
-                      <th scope="row" className={cn("py-1.5 pr-2 text-left font-normal", isGroup ? "font-semibold" : "pl-4")}>
-                        {row.subject_code ? (
-                          <span>
-                            {subjectName(row.subject_code)}
-                            {isGroup && row.subject_code && SUBJECT_BY_CODE.get(row.subject_code)?.parent === null ? (
-                              <span className="ml-1 text-xs font-normal text-muted-foreground">(test toplamı)</span>
-                            ) : null}
-                          </span>
-                        ) : (
-                          <NativeSelect
-                            aria-label={`"${row.source_subject_name}" için standart ders`}
-                            aria-invalid
-                            value=""
-                            onChange={(e) => {
-                              const def = SUBJECT_BY_CODE.get(e.target.value);
-                              setSubject(i, { subject_code: e.target.value, parent_subject_code: def?.parent ?? null, is_group_total: def?.parent === null });
-                            }}
-                          >
-                            <option value="">“{row.source_subject_name}” → ders seçin</option>
-                            {subjectOptions.map((s) => (
-                              <option key={s.code} value={s.code}>
-                                {s.name}
-                                {s.parent ? ` (${subjectName(s.parent)})` : ""}
-                              </option>
-                            ))}
-                          </NativeSelect>
-                        )}
-                      </th>
-                      {COUNT_FIELDS.map(([k, l]) => (
-                        <td key={k} className="px-1 py-1.5">
-                          <NumInput
-                            integer
-                            label={`${row.subject_code ? subjectName(row.subject_code) : "Ders"} ${l}`}
-                            value={row[k]}
-                            readOnly={autoRow || (manual && k === "blank_count")}
-                            tone={toneFor(confidence[`subjects.${i}.${k}`])}
-                            title={confidence[`subjects.${i}.${k}`] === "medium" ? "PDF'de boştu; türetildi" : undefined}
-                            invalid={Boolean(issues.find((x) => x.level === "error" && x.path === `subjects.${i}.${k}`)) || (k === "question_count" && Boolean(issues.find((x) => x.level === "error" && x.path === `subjects.${i}.question_count`)))}
-                            onChange={(v) => setSubject(i, { [k]: v })}
-                          />
-                        </td>
-                      ))}
-                      <td className="px-1 py-1.5">
+          <CardContent>
+            {/* Tek yapı: md üstünde tablo satırı, telefonda ders başına kart. Alanlar bir kez render edilir. */}
+            <div role="table" aria-label="Ders bazlı doğru, yanlış, boş ve net değerleri" className="space-y-2 text-sm md:space-y-0">
+              <div role="row" className={cn("hidden border-b pb-2 text-xs text-muted-foreground md:grid md:gap-x-1", manual ? GRID_MANUAL : GRID_PDF)}>
+                <span role="columnheader" className="font-medium">Ders</span>
+                {COUNT_FIELDS.map(([, l]) => (
+                  <span key={l} role="columnheader" className="text-right font-medium">{l}</span>
+                ))}
+                <span role="columnheader" className="text-right font-medium">Net</span>
+                {!manual && <span role="columnheader" className="text-right font-medium">D − Y/4</span>}
+                {!manual && <span role="columnheader" className="text-right font-medium">Ort.</span>}
+              </div>
+              {draft.subjects.map((row, i) => {
+                const isGroup = row.is_group_total || (row.subject_code ? childrenOf(row.subject_code).length > 0 : false);
+                // Yalnızca alt dersi olan satırlar elle girişte otomatik toplanır (ör. Türkçe'nin alt dersi yok)
+                const autoRow = manual && (row.subject_code ? childrenOf(row.subject_code).length > 0 : false);
+                const computed = computeNet(row.correct_count, row.incorrect_count);
+                const mismatch = !netsMatch(row.net, computed);
+                const name = row.subject_code ? subjectName(row.subject_code) : "Ders";
+                return (
+                  <div
+                    key={`${row.subject_code}-${i}`}
+                    role="row"
+                    className={cn(
+                      "grid grid-cols-4 items-end gap-2 rounded-xl border p-3 md:items-center md:gap-x-1 md:gap-y-0 md:rounded-none md:border-0 md:border-b md:px-0 md:py-1.5 md:last:border-0",
+                      manual ? GRID_MANUAL : GRID_PDF,
+                      isGroup && "bg-muted/40 font-medium md:bg-muted/40",
+                      !isGroup && "md:pl-4",
+                    )}
+                  >
+                    <div role="rowheader" className={cn("col-span-4 md:col-span-1", isGroup ? "font-semibold" : "font-normal")}>
+                      {row.subject_code ? (
+                        <span>
+                          {name}
+                          {isGroup && SUBJECT_BY_CODE.get(row.subject_code)?.parent === null ? (
+                            <span className="ml-1 text-xs font-normal text-muted-foreground">(test toplamı)</span>
+                          ) : null}
+                        </span>
+                      ) : (
+                        <NativeSelect
+                          aria-label={`"${row.source_subject_name}" için standart ders`}
+                          aria-invalid
+                          value=""
+                          onChange={(e) => {
+                            const def = SUBJECT_BY_CODE.get(e.target.value);
+                            setSubject(i, { subject_code: e.target.value, parent_subject_code: def?.parent ?? null, is_group_total: def?.parent === null });
+                          }}
+                        >
+                          <option value="">“{row.source_subject_name}” → ders seçin</option>
+                          {subjectOptions.map((s) => (
+                            <option key={s.code} value={s.code}>
+                              {s.name}
+                              {s.parent ? ` (${subjectName(s.parent)})` : ""}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      )}
+                    </div>
+                    {COUNT_FIELDS.map(([k, l]) => (
+                      <div key={k} role="cell" className="space-y-1">
+                        <span aria-hidden className="block text-[0.6875rem] font-normal text-muted-foreground md:hidden">{l}</span>
                         <NumInput
-                          label={`${row.subject_code ? subjectName(row.subject_code) : "Ders"} net`}
-                          value={row.net}
-                          readOnly={manual}
-                          invalid={mismatch}
-                          title={mismatch ? "PDF neti hesaplanan değerden farklı" : undefined}
-                          onChange={(v) => setSubject(i, { net: v })}
+                          integer
+                          label={`${name} ${l}`}
+                          value={row[k]}
+                          readOnly={autoRow || (manual && k === "blank_count")}
+                          tone={toneFor(confidence[`subjects.${i}.${k}`])}
+                          title={confidence[`subjects.${i}.${k}`] === "medium" ? "PDF'de boştu; türetildi" : undefined}
+                          invalid={Boolean(issues.find((x) => x.level === "error" && x.path === `subjects.${i}.${k}`))}
+                          onChange={(v) => setSubject(i, { [k]: v })}
                         />
-                      </td>
-                      <td className={cn("px-1 py-1.5 text-right tabular-nums text-muted-foreground", mismatch && "font-semibold text-destructive")}>
-                        {formatNet(computed)}
-                        {mismatch ? <span className="sr-only"> (PDF netiyle uyuşmuyor)</span> : null}
-                      </td>
-                      {!manual && <td className="px-1 py-1.5 text-right tabular-nums text-muted-foreground">{formatNet(row.reference_avg)}</td>}
-                    </tr>
-                  );
-                })}
-                <tr className="border-t-2 font-semibold">
-                  <th scope="row" className="py-2 pr-2 text-left">Toplam</th>
-                  {COUNT_FIELDS.map(([k, l]) => (
-                    <td key={k} className="px-1 py-1.5">
+                      </div>
+                    ))}
+                    <div role="cell" className="col-span-2 space-y-1 md:col-span-1">
+                      <span aria-hidden className="block text-[0.6875rem] font-normal text-muted-foreground md:hidden">
+                        {manual ? "Net" : "Net (PDF)"}
+                      </span>
                       <NumInput
-                        integer
-                        label={`Toplam ${l}`}
-                        value={draft.exam[k]}
+                        label={`${name} net`}
+                        value={row.net}
                         readOnly={manual}
-                        invalid={Boolean(issues.find((x) => x.level === "error" && x.path === `exam.${k}`))}
-                        onChange={(v) => setExam(k, v)}
+                        invalid={mismatch}
+                        title={mismatch ? "PDF neti hesaplanan değerden farklı" : undefined}
+                        onChange={(v) => setSubject(i, { net: v })}
                       />
-                    </td>
-                  ))}
-                  <td className="px-1 py-1.5">
-                    <NumInput label="Toplam net" value={draft.exam.total_net} readOnly={manual} onChange={(v) => setExam("total_net", v)} />
-                  </td>
-                  <td className="px-1 py-1.5 text-right tabular-nums text-muted-foreground">
-                    {formatNet(computeNet(draft.exam.correct_count, draft.exam.incorrect_count))}
-                  </td>
-                  {!manual && <td />}
-                </tr>
-              </tbody>
-            </table>
+                    </div>
+                    {/* Elle girişte net zaten D − Y/4 ile hesaplanır; ayrı sütun gösterilmez */}
+                    {!manual && (
+                      <div
+                        role="cell"
+                        className={cn("space-y-1 text-right tabular-nums text-muted-foreground", mismatch && "font-semibold text-destructive")}
+                      >
+                        <span aria-hidden className="block text-[0.6875rem] font-normal md:hidden">D − Y/4</span>
+                        <span className="flex h-10 items-center justify-end md:h-8">{formatNet(computed)}</span>
+                        {mismatch ? <span className="sr-only"> (PDF netiyle uyuşmuyor)</span> : null}
+                      </div>
+                    )}
+                    {!manual && (
+                      <div role="cell" className="space-y-1 text-right tabular-nums text-muted-foreground">
+                        <span aria-hidden className="block text-[0.6875rem] font-normal md:hidden">Ort.</span>
+                        <span className="flex h-10 items-center justify-end md:h-8">{formatNet(row.reference_avg)}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <div
+                role="row"
+                className={cn(
+                  "grid grid-cols-4 items-end gap-2 rounded-xl border-2 border-primary/20 p-3 font-semibold md:items-center md:gap-x-1 md:rounded-none md:border-0 md:border-t-2 md:border-border md:px-0 md:pt-2",
+                  manual ? GRID_MANUAL : GRID_PDF,
+                )}
+              >
+                <div role="rowheader" className="col-span-4 md:col-span-1">Toplam</div>
+                {COUNT_FIELDS.map(([k, l]) => (
+                  <div key={k} role="cell" className="space-y-1">
+                    <span aria-hidden className="block text-[0.6875rem] font-normal text-muted-foreground md:hidden">{l}</span>
+                    <NumInput
+                      integer
+                      label={`Toplam ${l}`}
+                      value={draft.exam[k]}
+                      readOnly={manual}
+                      invalid={Boolean(issues.find((x) => x.level === "error" && x.path === `exam.${k}`))}
+                      onChange={(v) => setExam(k, v)}
+                    />
+                  </div>
+                ))}
+                <div role="cell" className="col-span-2 space-y-1 md:col-span-1">
+                  <span aria-hidden className="block text-[0.6875rem] font-normal text-muted-foreground md:hidden">Toplam net</span>
+                  <NumInput label="Toplam net" value={draft.exam.total_net} readOnly={manual} onChange={(v) => setExam("total_net", v)} />
+                </div>
+                {!manual && (
+                  <div role="cell" className="space-y-1 text-right tabular-nums text-muted-foreground">
+                    <span aria-hidden className="block text-[0.6875rem] font-normal md:hidden">D − Y/4</span>
+                    <span className="flex h-10 items-center justify-end md:h-8">{formatNet(computeNet(draft.exam.correct_count, draft.exam.incorrect_count))}</span>
+                  </div>
+                )}
+                {!manual && <div role="cell" />}
+              </div>
+            </div>
           </CardContent>
         </Card>
 
@@ -425,7 +478,7 @@ export function ImportReview(props: Props) {
                 const subjectIssue = issues.find((x) => x.message.includes("konu analizindeki") && x.message.startsWith(subjectName(code)));
                 return (
                   <details key={code} className="rounded-lg border">
-                    <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm">
+                    <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm">
                       <span className="font-medium">{subjectName(code)}</span>
                       <span className="flex items-center gap-2 tabular-nums text-muted-foreground">
                         {c}D · {w}Y · {b}B
@@ -436,39 +489,28 @@ export function ImportReview(props: Props) {
                         )}
                       </span>
                     </summary>
-                    <div className="overflow-x-auto border-t">
-                      <table className="w-full min-w-[480px] text-sm">
-                        <thead>
-                          <tr className="text-left text-xs text-muted-foreground">
-                            <th scope="col" className="w-10 px-3 py-1.5">No</th>
-                            <th scope="col" className="py-1.5">Konu</th>
-                            <th scope="col" className="w-12 py-1.5 text-center">Doğru cevap</th>
-                            <th scope="col" className="w-12 py-1.5 text-center">Cevap</th>
-                            <th scope="col" className="w-32 px-3 py-1.5">Sonuç</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {list.map(({ q, i }) => (
-                            <tr key={i} className="border-t">
-                              <td className="px-3 py-1 tabular-nums">{q.question_no}</td>
-                              <td className="py-1">{q.topic_name ?? "—"}</td>
-                              <td className="py-1 text-center">{q.correct_answer ?? "—"}</td>
-                              <td className="py-1 text-center">{q.student_answer ?? "—"}</td>
-                              <td className="px-3 py-1">
-                                <NativeSelect
-                                  aria-label={`${subjectName(code)} ${q.question_no}. soru sonucu`}
-                                  value={q.outcome}
-                                  onChange={(e) => setQuestion(i, e.target.value as QuestionRow["outcome"])}
-                                >
-                                  <option value="correct">Doğru</option>
-                                  <option value="wrong">Yanlış</option>
-                                  <option value="blank">Boş</option>
-                                </NativeSelect>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                    <div className="border-t">
+                      <QuestionResults
+                        caption={`${subjectName(code)} soru bazlı sonuçları`}
+                        rows={list.map(({ q, i }) => ({
+                          key: i,
+                          no: q.question_no,
+                          topic: q.topic_name,
+                          correct: q.correct_answer,
+                          answer: q.student_answer,
+                          outcome: (
+                            <NativeSelect
+                              aria-label={`${subjectName(code)} ${q.question_no}. soru sonucu`}
+                              value={q.outcome}
+                              onChange={(e) => setQuestion(i, e.target.value as QuestionRow["outcome"])}
+                            >
+                              <option value="correct">Doğru</option>
+                              <option value="wrong">Yanlış</option>
+                              <option value="blank">Boş</option>
+                            </NativeSelect>
+                          ),
+                        }))}
+                      />
                     </div>
                   </details>
                 );
@@ -541,7 +583,7 @@ export function ImportReview(props: Props) {
         )}
 
         {/* Özet ve kaydet */}
-        <Card className="lg:sticky lg:bottom-4">
+        <Card className="md:sticky md:bottom-4">
           <CardHeader>
             <CardTitle>{editing ? "Değişiklik özeti" : "Kaydetmeden önce"}</CardTitle>
             <CardDescription>
@@ -587,10 +629,33 @@ export function ImportReview(props: Props) {
             ) : null}
           </CardContent>
         </Card>
+
+        {/* Mobil: alt menünün üstünde sabit kaydetme çubuğu; ayrıntılar yukarıdaki kartta */}
+        <div aria-hidden className="h-20 md:hidden" />
+        <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t bg-background/95 px-4 py-2.5 backdrop-blur md:hidden">
+          <div className="mx-auto flex max-w-md items-center gap-3">
+            <p className="min-w-0 flex-1 text-xs" aria-live="polite">
+              {errors.length > 0 ? (
+                <span className="font-medium text-destructive">{errors.length} hata düzeltilmeli</span>
+              ) : needsConsent ? (
+                <span className="text-muted-foreground">Mükerrer uyarısını onaylayın</span>
+              ) : (
+                <span className="text-muted-foreground">
+                  Toplam net <strong className="text-foreground tabular-nums">{formatNet(draft.exam.total_net)}</strong>
+                  {warnings.length ? ` · ${warnings.length} uyarı` : ""}
+                </span>
+              )}
+            </p>
+            <Button onClick={save} disabled={pending || errors.length > 0 || needsConsent}>
+              {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+              Kaydet
+            </Button>
+          </div>
+        </div>
       </div>
 
       {pdfUrl ? (
-        <aside className="hidden lg:block" aria-label="PDF önizleme">
+        <aside className="hidden xl:block" aria-label="PDF önizleme">
           <div className="sticky top-20 space-y-2">
             <a href={pdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline">
               {filename ?? "PDF"} <ExternalLinkIcon className="size-3.5" aria-hidden />

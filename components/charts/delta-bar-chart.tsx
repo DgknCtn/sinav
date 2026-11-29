@@ -1,6 +1,7 @@
 "use client";
 
 import { Bar, BarChart, Cell, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useIsCompact } from "@/hooks/use-media-query";
 import { formatSigned } from "@/lib/domain/numbers";
 import { ChartTable } from "./chart-table";
 
@@ -10,15 +11,24 @@ const AXIS = { fontSize: 11, fill: "var(--muted-foreground)" };
 
 /** İki sınav arasındaki ders neti farkları (yatay çubuk, sıfır çizgisinden ayrışan). */
 export function DeltaBarChart({ data, caption }: { data: DeltaDatum[]; caption: string }) {
-  const height = Math.max(160, data.length * 30 + 40);
+  const compact = useIsCompact();
+  const height = Math.max(160, data.length * (compact ? 34 : 30) + 40);
   return (
     <figure className="space-y-2">
       <div style={{ height }} role="img" aria-label={caption}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 48, bottom: 4, left: 8 }} barCategoryGap="25%">
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: compact ? 40 : 48, bottom: 4, left: compact ? 0 : 8 }} barCategoryGap="25%">
             <CartesianGrid stroke="var(--chart-grid)" horizontal={false} />
             <XAxis type="number" tick={AXIS} tickLine={false} axisLine={false} />
-            <YAxis type="category" dataKey="name" tick={AXIS} tickLine={false} axisLine={false} width={110} />
+            <YAxis
+              type="category"
+              dataKey="name"
+              tick={AXIS}
+              tickLine={false}
+              axisLine={false}
+              width={compact ? 84 : 110}
+              tickFormatter={(v: string) => (compact && v.length > 13 ? `${v.slice(0, 12)}…` : v)}
+            />
             <ReferenceLine x={0} stroke="var(--muted-foreground)" />
             <Tooltip
               cursor={{ fill: "var(--muted)", opacity: 0.5 }}

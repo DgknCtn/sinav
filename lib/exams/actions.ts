@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireProfile } from "@/lib/auth/session";
+import type { FormState } from "@/lib/auth/actions";
 import type { Issue } from "@/lib/parser/validate";
 import { deleteExam, updateExam } from "./service";
 
@@ -30,10 +31,16 @@ const deleteSchema = z.object({
   deletePdf: z.enum(["on"]).optional(),
 });
 
-export async function deleteExamAction(formData: FormData) {
+export async function deleteExamAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = deleteSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) throw new Error("Geçersiz istek.");
-  await deleteExam(await ctx(), parsed.data.examId, Boolean(parsed.data.deletePdf));
+  if (!parsed.success) return { error: "Geçersiz istek." };
+  let deleted: boolean;
+  try {
+    deleted = await deleteExam(await ctx(), parsed.data.examId, Boolean(parsed.data.deletePdf));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Sınav silinemedi. Lütfen tekrar deneyin." };
+  }
+  if (!deleted) return { error: "Sınav bulunamadı." };
   revalidatePath("/", "layout");
   redirect("/exams?deleted=1");
 }

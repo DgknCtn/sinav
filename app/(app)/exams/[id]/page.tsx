@@ -1,30 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckIcon, FileDownIcon, GitCompareIcon, MinusIcon, PencilIcon, XIcon } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { FileDownIcon, GitCompareIcon, PencilIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
 import { SourceBadge } from "@/components/app/source-badge";
 import { StatCard } from "@/components/app/stat-card";
 import { Delta, NotInPdf } from "@/components/common/status-text";
+import { DeleteExamDialog } from "@/components/exams/delete-exam-dialog";
+import { OutcomeBadge, QuestionResults } from "@/components/exams/question-results";
 import { percentile, previousComparable, subjectResult } from "@/lib/analytics/series";
 import { isUuid } from "@/lib/auth/api";
 import { requireProfile } from "@/lib/auth/session";
 import { loadExamDetail, loadExamsWithSubjects } from "@/lib/data/exams";
-import { deleteExamAction } from "@/lib/exams/actions";
 import { formatDate, formatInt, formatNet } from "@/lib/domain/numbers";
 import { childrenOf, subjectName, subjectsFor } from "@/lib/domain/subjects";
 import { track } from "@/lib/telemetry";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Sınav ayrıntısı" };
-
-const OUTCOME = {
-  correct: { label: "Doğru", Icon: CheckIcon, cls: "text-success" },
-  wrong: { label: "Yanlış", Icon: XIcon, cls: "text-destructive" },
-  blank: { label: "Boş", Icon: MinusIcon, cls: "text-muted-foreground" },
-} as const;
+export async function generateMetadata({ params }: PageProps<"/exams/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  if (!isUuid(id)) return { title: "Sınav ayrıntısı" };
+  const { supabase, profile } = await requireProfile();
+  const { data } = await supabase
+    .from("exams")
+    .select("exam_name, exam_type")
+    .eq("id", id)
+    .eq("student_profile_id", profile.id)
+    .maybeSingle();
+  return { title: data ? `${data.exam_name} (${data.exam_type})` : "Sınav ayrıntısı" };
+}
 
 const REVISION_KIND: Record<string, string> = {
   import_correction: "İçe aktarma sırasında düzeltildi",
@@ -114,7 +120,29 @@ export default async function ExamDetailPage({ params, searchParams }: PageProps
               {prev ? `Değişim, önceki karşılaştırılabilir sınava (${prev.exam_name}, ${formatDate(prev.exam_date)}) göredir.` : "Karşılaştırılabilir önceki sınav yok."}
             </CardDescription>
           </CardHeader>
-          <CardContent className="overflow-x-auto">
+          <CardContent>
+            <ul className="divide-y md:hidden" aria-label="Ders bazlı sonuçlar">
+              {rows.map(({ def, r }) => {
+                const group = childrenOf(def.code).length > 0 || def.parent === null;
+                const before = prev ? (subjectResult(prev, def.code)?.net ?? null) : null;
+                return (
+                  <li key={def.code} className={cn("flex items-center justify-between gap-3 py-2.5", !group && "pl-4")}>
+                    <div className="min-w-0">
+                      <p className={cn("truncate", group ? "font-semibold" : "text-sm")}>{def.name}</p>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        {r!.correct_count ?? "—"}D · {r!.incorrect_count ?? "—"}Y · {r!.blank_count ?? "—"}B
+                        {r!.reference_avg != null ? ` · ort. ${formatNet(r!.reference_avg)}` : ""}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className={cn("tabular-nums", group ? "text-lg font-semibold" : "font-medium")}>{formatNet(r!.net)}</p>
+                      <Delta className="text-xs" value={r!.net != null && before != null ? r!.net - before : null} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-sm">
               <caption className="sr-only">Ders bazlı doğru, yanlış, boş ve net</caption>
               <thead>
@@ -152,6 +180,7 @@ export default async function ExamDetailPage({ params, searchParams }: PageProps
                 })}
               </tbody>
             </table>
+            </div>
             {partial ? <p className="mt-2"><NotInPdf>Doğru/yanlış/boş bu özet kayıtta bulunmuyor.</NotInPdf></p> : null}
           </CardContent>
         </Card>
@@ -213,43 +242,25 @@ export default async function ExamDetailPage({ params, searchParams }: PageProps
             ) : (
               [...bySubject.entries()].map(([code, list]) => (
                 <details key={code} className="rounded-lg border">
-                  <summary className="flex cursor-pointer justify-between gap-2 px-3 py-2 text-sm">
+                  <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm">
                     <span className="font-medium">{subjectName(code)}</span>
                     <span className="tabular-nums text-muted-foreground">
                       {list.filter((q) => q.outcome === "correct").length}D · {list.filter((q) => q.outcome === "wrong").length}Y ·{" "}
                       {list.filter((q) => q.outcome === "blank").length}B
                     </span>
                   </summary>
-                  <div className="overflow-x-auto border-t">
-                    <table className="w-full min-w-[480px] text-sm">
-                      <thead>
-                        <tr className="text-left text-xs text-muted-foreground">
-                          <th scope="col" className="w-10 px-3 py-1.5">No</th>
-                          <th scope="col" className="py-1.5">Konu</th>
-                          <th scope="col" className="w-20 py-1.5 text-center">Doğru cevap</th>
-                          <th scope="col" className="w-16 py-1.5 text-center">Cevap</th>
-                          <th scope="col" className="w-24 px-3 py-1.5">Sonuç</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {list.map((q) => {
-                          const o = OUTCOME[q.outcome];
-                          return (
-                            <tr key={q.id} className="border-t">
-                              <td className="px-3 py-1 tabular-nums">{q.question_no}</td>
-                              <td className="py-1">{q.topics?.name ?? q.source_topic_label ?? "—"}</td>
-                              <td className="py-1 text-center">{q.correct_answer ?? "—"}</td>
-                              <td className="py-1 text-center">{q.student_answer ?? "—"}</td>
-                              <td className={cn("px-3 py-1", o.cls)}>
-                                <span className="inline-flex items-center gap-1">
-                                  <o.Icon className="size-3.5" aria-hidden /> {o.label}
-                                </span>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                  <div className="border-t">
+                    <QuestionResults
+                      caption={`${subjectName(code)} soru bazlı sonuçları`}
+                      rows={list.map((q) => ({
+                        key: q.id,
+                        no: q.question_no,
+                        topic: q.topics?.name ?? q.source_topic_label,
+                        correct: q.correct_answer,
+                        answer: q.student_answer,
+                        outcome: <OutcomeBadge outcome={q.outcome} />,
+                      }))}
+                    />
                   </div>
                 </details>
               ))
@@ -320,23 +331,13 @@ export default async function ExamDetailPage({ params, searchParams }: PageProps
           </Card>
         </div>
 
-        <details className="rounded-xl border border-destructive/30 bg-card p-4">
-          <summary className="cursor-pointer text-sm font-medium text-destructive">Sınavı sil</summary>
-          <form action={deleteExamAction} className="mt-3 space-y-3 text-sm">
-            <input type="hidden" name="examId" value={exam.id} />
-            <p className="text-muted-foreground">
-              Sınav kaydı, ders ve soru sonuçları kalıcı olarak silinir; grafikler ve öneriler yeniden hesaplanır. Bu işlem geri alınamaz.
-            </p>
-            {documents.length > 0 ? (
-              <label className="flex items-center gap-2">
-                <input type="checkbox" name="deletePdf" defaultChecked /> İlişkili PDF dosyasını da sil
-              </label>
-            ) : null}
-            <Button type="submit" variant="destructive">
-              Kalıcı olarak sil
-            </Button>
-          </form>
-        </details>
+        <section className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-medium">Sınavı sil</h2>
+            <p className="text-sm text-muted-foreground">Kayıt ve sonuçları kalıcı olarak silinir; PDF&apos;in silinmesi ayrıca seçilir.</p>
+          </div>
+          <DeleteExamDialog examId={exam.id} examName={exam.exam_name} hasPdf={documents.length > 0} />
+        </section>
       </div>
     </>
   );
