@@ -26,6 +26,13 @@ Yedekler: Supabase'in otomatik günlük yedekleri silinen veriyi yedek saklama s
 
 ## Yedekleme
 
+0. **Otomatik haftalık yedek (önerilen):** `.github/workflows/backup.yml` her pazartesi şema, veri ve rollerin dökümünü
+   alır, AES-256 ile şifreler ve 35 gün saklanan bir GitHub artifact'ı olarak yükler. GitHub → Settings → Secrets'a
+   `SUPABASE_DB_URL` (Supabase → Database → Connection string) ve `BACKUP_PASSPHRASE` eklenmelidir. İndirilen yedeği açmak:
+   ```bash
+   gpg --decrypt sinav-yedek-YYYY-AA-GG.tar.gz.gpg | tar -xzf -   # backup/schema.sql, data.sql, roles.sql
+   ```
+   PDF dosyaları bu yedeğe dahil değildir (aşağıdaki 3. madde).
 1. **Uygulama içi dışa aktarma:** Ayarlar → *Tüm verilerimi indir (JSON)* (`GET /api/export`). PDF içerikleri dahil değildir.
 2. **Veritabanı yedeği (yönetici):**
    ```bash
@@ -43,7 +50,8 @@ Yedek dosyaları kişisel veri içerir; şifreli bir diskte, erişimi kısıtlı
 3. Auth kullanıcısını aynı UUID ile yeniden oluşturun **veya** `student_profiles.owner_user_id` ve `uploaded_documents.owner_user_id` değerlerini yeni kullanıcının kimliğiyle güncelleyin; PDF'leri `<yeni_user_id>/…` yoluna kopyalayıp `storage_key` alanını güncelleyin.
 4. Uygulamaya giriş yapıp sınav sayısını, son sınav netini ve bir PDF indirmesini kontrol edin.
 
-Bu prosedür beta öncesinde bir kez uçtan uca denenmelidir.
+Bu prosedür beta öncesinde bir kez uçtan uca denenmelidir. **Durum (29.11.2026):** henüz denenmedi — yerel
+makinede `pg_dump`/Docker olmadığından döküm alınamadı; ilk otomatik yedek artifact'ı ile yapılmalıdır.
 
 ## KVKK notu
 

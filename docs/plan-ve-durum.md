@@ -1,6 +1,6 @@
 # Uygulama planı ve güncel durum
 
-_Son güncelleme: 2026-10-12_
+_Son güncelleme: 2026-11-29_
 
 Ürün gereksinimleri: [`claude.md`](../claude.md) · Kurulum ve API: [`README.md`](../README.md) · Veri yönetimi: [`veri-yonetimi.md`](./veri-yonetimi.md)
 
@@ -23,36 +23,49 @@ _Son güncelleme: 2026-10-12_
 
 | # | Aşama | Durum | Commit |
 |---|---|---|---|
-| 1 | İskelet: Next.js, Supabase şeması + RLS + özel bucket, giriş/parola sıfırlama, profil kurulumu | ✅ Tamam | `0d9842e` |
-| 2 | Edesis PDF ayrıştırıcı, ligatür çözümü, tutarlılık kontrolleri, altın test | ✅ Tamam | `47021ad` |
-| 3 | İçe aktarma akışı: yükleme API, doğrulama ekranı, mükerrer kontrolü, `confirm_import` RPC, özet kayıtlar, elle giriş | ✅ Tamam | `965b491` |
-| 4 | Dashboard, Sınavlarım, sınav ayrıntısı/düzenleme/silme, karşılaştırma, ders analizi, API uçları | ✅ Tamam | `b65714f` |
-| 5 | Konular + öneriler, hedefler | ✅ Tamam | `f304827` |
-| 6 | Ayarlar (dışa aktarma, tüm veriyi silme), güvenlik başlıkları, E2E senaryoları, dokümanlar | ✅ Tamam | `c2c924c` |
+| 1 | İskelet: Next.js, Supabase şeması + RLS + özel bucket, giriş/parola sıfırlama, profil kurulumu | ✅ | `0d9842e` |
+| 2 | Edesis PDF ayrıştırıcı, ligatür çözümü, tutarlılık kontrolleri, altın test | ✅ | `47021ad` |
+| 3 | İçe aktarma akışı: yükleme API, doğrulama ekranı, mükerrer kontrolü, `confirm_import` RPC, özet kayıtlar, elle giriş | ✅ | `965b491` |
+| 4 | Dashboard, Sınavlarım, sınav ayrıntısı/düzenleme/silme, karşılaştırma, ders analizi, API uçları | ✅ | `b65714f` |
+| 5 | Konular + öneriler, hedefler | ✅ | `f304827` |
+| 6 | Ayarlar, güvenlik başlıkları, E2E senaryoları, dokümanlar | ✅ | `c2c924c` |
+| — | **Profesyonelleştirme (Kasım 2026)** | | |
+| F0 | Next 16.4.6 (kritik açıklar), CSP, açık yönlendirme, env doğrulaması | ✅ | `115a17c` |
+| F1 | Veri bütünlüğü: 1000 satır sınırı, düzenleme kaybı, öneri önceliği, elle AYT toplamı, kısıtlar, indeksler, saklama (pg_cron) | ✅ | `3e8fbd8` |
+| F2 | Tasarım sistemi: font düzeltmesi, indigo palet, koyu tema, tipografi, dokunma hedefleri, PWA, iskeletler | ✅ | `d36c9ad` |
+| F3 | Mobil: alt menü, kart görünümleri, filtre paneli, mobil doğrulama ekranı, onaylı silme, grafikler | ✅ | `465d5dc` |
+| F4–F5 | Yeni genel bakış, içgörüler + YKS geri sayımı, ders net hedefleri, haftalık plan, veli PDF raporu | ✅ | `ee39266`, `77ea251` |
+| F6 | E2E yeniden yazıldı (masaüstü + mobil, axe, taşma), servis testleri, kapsam ölçümü | ✅ | `32c283d` |
+| F7 | CI, Dependabot, yedekleme iş akışı, instrumentation, Vercel ayarları, Supabase parola sıkılaştırma | ✅ (yayın bekliyor) | — |
 | 7 | AYT PDF şablonu | ⏳ Örnek AYT PDF bekleniyor | — |
 
-Doğrulama durumu: 90 birim/entegrasyon testi geçiyor (PGlite üzerinde gerçek migration + RLS + RPC dahil), lint/tip kontrolü/üretim derlemesi temiz, oturumsuz erişim smoke testi geçti.
-**Henüz yapılmadı:** gerçek Supabase projesiyle tarayıcıda uçtan uca deneme ve Playwright E2E çalıştırması.
+Doğrulama durumu: 135 birim/entegrasyon testi geçiyor (16'sı özel PDF olmadığı için atlanıyor), 22 Playwright senaryosu
+masaüstü ve mobilde geçiyor, lint/tip/derleme temiz, üretim bağımlılıklarında açık yok. Şifre sıfırlama akışı canlı
+projede uçtan uca denendi.
 
 ## Kullanıcının yapacakları (sırayla)
 
-1. Supabase projesi aç; `.env.example` → `.env.local` (URL + publishable key).
-2. `npx supabase login` → `npx supabase link --project-ref <ref>` → `npm run db:push`
-3. Supabase panelinde: kayıt kapalı, *Add user* ile ortak hesap, Redirect URL'lere `<site>/auth/confirm`.
-4. `npm run dev` → giriş → profil → örnek PDF'i yükle.
-5. (İsteğe bağlı) Vercel'e bağla: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_SITE_URL`.
-6. Node 22'ye geç (Supabase kütüphanesi Node 20 için uyarı veriyor).
+1. **Vercel:** vercel.com'da GitHub reposunu içe aktar, üç ortam değişkenini gir (README → Vercel'e dağıtım), üretim
+   adresini Supabase *Site URL* / *Redirect URLs*'e ekle (adres belli olunca bu adımı ben de yapabilirim).
+2. **GitHub gizli değişkenleri** (Settings → Secrets and variables → Actions): `NEXT_PUBLIC_SUPABASE_URL`,
+   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `E2E_EMAIL`, `E2E_PASSWORD` (CI'da E2E için); `SUPABASE_DB_URL`,
+   `BACKUP_PASSPHRASE` (haftalık yedek için).
+3. **Örnek PDF'i** `tests/fixtures/private/` klasörüne kopyala (atlanan 16 test + PDF E2E senaryosu çalışır).
+4. Supabase ücretsiz planı 7 gün işlem olmayınca projeyi duraklatır; düzenli kullanımda sorun olmaz, uzun aradan sonra
+   panelden "Restore" gerekir.
 
 ## Kaldığımız yerden devam — sıradaki işler
 
-1. **Gerçek ortamda ilk deneme:** Kullanıcı 1–4. adımları yaptıktan sonra akışı birlikte test et (yükleme → doğrulama → kayıt → dashboard), çıkan hataları düzelt.
-2. **E2E:** Test kullanıcısıyla `npx playwright install chromium` + `E2E_EMAIL=… E2E_PASSWORD=… npm run e2e`.
-3. **Aşama 7 — AYT:** Örnek AYT PDF'i `tests/fixtures/private/` altına konunca `lib/parser/edesis` + `lib/domain/subjects.ts` eşlemelerini doğrula, altın test yaz.
-4. **Yeni Edesis örnekleri:** Farklı yayın/kurum raporlarını fixture olarak ekleyip regresyon testleri yaz.
-5. **Yedek/geri yükleme provası:** `docs/veri-yonetimi.md` prosedürünü bir kez uçtan uca dene.
-6. **P1 fikirleri (PRD §2.3):** çalışma planı ve takvim, dönemsel PDF rapor dışa aktarma, birden fazla hedefin karşılaştırılması, otomatik içgörüler.
+1. **Yayın:** Vercel adresi belli olunca Supabase URL ayarları, CSP'nin üretimde kontrolü (`curl -I`), ilk gerçek
+   kullanım turu.
+2. **Örnek PDF ile:** ayrıştırıcıyı `extractPages` / `parseEdesisPages` olarak ayırıp anonimleştirilmiş JSON fixture
+   üret; atlanan testler CI'da da çalışsın. `lib/` kapsamı şu an %53 — açığın çoğu bu ayrıştırıcı.
+3. **Geri yükleme provası:** ilk yedek artifact'ı ile `docs/veri-yonetimi.md` prosedürü (yerelde pg_dump/Docker yok).
+4. **Aşama 7 — AYT:** örnek AYT PDF'i gelince eşlemeler ve altın test.
+5. Görsel regresyon (`toHaveScreenshot`) — demo verisi sabitlendikten sonra.
 
 ## Açık sorular
 
 - PDF'deki "ORT" sütunu genel mi kurum ortalaması? (Arayüzde nötr "Ortalama" olarak gösteriliyor.)
 - Farklı deneme yayınlarında Edesis rapor şablonu aynı mı?
+- 2027 YKS tarihi ÖSYM tarafından açıklanınca Ayarlar'dan girilmeli (şimdilik Haziran'ın 3. cumartesisi tahmini).

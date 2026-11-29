@@ -1,0 +1,51 @@
+name: Haftalık veritabanı yedeği
+
+# Gerekli gizli değişkenler (Settings → Secrets and variables → Actions):
+#   SUPABASE_DB_URL       Supabase → Project Settings → Database → Connection string (URI, oturum havuzu)
+#   BACKUP_PASSPHRASE     Yedeği şifrelemek için uzun, rastgele bir parola (ayrıca güvenli bir yerde saklayın)
+# Geri yükleme adımları: docs/veri-yonetimi.md
+
+on:
+  schedule:
+    - cron: "30 2 * * 1" # Pazartesi 05:30 (TSİ)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Gizli değişkenler tanımlı mı?
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::SUPABASE_DB_URL ve BACKUP_PASSPHRASE tanımlanmalı."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Şema ve veri dökümü
+        run: |
+          mkdir -p backup
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/schema.sql
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" --data-only --use-copy -f backup/data.sql
+          npx supabase db dump --db-url "$SUPABASE_DB_URL" --role-only -f backup/roles.sql
+      - name: Şifrele (AES-256)
+        run: |
+          stamp=$(date -u +%Y-%m-%d)
+          tar -czf - backup | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" -o "sinav-yedek-$stamp.tar.gz.gpg"
+          rm -rf backup
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sinav-yedek-${{ env.STAMP }}
+          path: sinav-yedek-*.tar.gz.gpg
+          retention-days: 35

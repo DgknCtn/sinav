@@ -3,6 +3,9 @@ import { badRequest, getApiContext, unauthorized, withErrorHandling } from "@/li
 import { createImportFromPdf, getImportView } from "@/lib/import/service";
 import { MAX_PDF_BYTES } from "@/lib/parser/file";
 
+// PDF ayrıştırma/üretimi varsayılan sunucusuz süre sınırını aşabilir
+export const maxDuration = 30;
+
 /** POST /api/imports — multipart/form-data, alan adı: "file" */
 export const POST = withErrorHandling("imports_post", async (request: NextRequest) => {
   const ctx = await getApiContext();

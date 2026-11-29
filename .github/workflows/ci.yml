@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, tip, test, derleme
+    runs-on: ubuntu-latest
+    env:
+      # Derleme yalnızca adres biçimini doğrular; gerçek anahtar gerekmez
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder_key
+      NEXT_PUBLIC_SITE_URL: https://example.invalid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Üretim bağımlılıklarında güvenlik açığı
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: Uçtan uca (Playwright)
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+      E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+      E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+    steps:
+      - name: Gizli değişkenler tanımlı mı?
+        id: guard
+        run: |
+          if [ -z "$E2E_EMAIL" ] || [ -z "$NEXT_PUBLIC_SUPABASE_URL" ]; then
+            echo "E2E gizli değişkenleri tanımlı değil; uçtan uca testler atlandı." >> "$GITHUB_STEP_SUMMARY"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.guard.outputs.run == 'true'
+        uses: actions/checkout@v4
+      - if: steps.guard.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: steps.guard.outputs.run == 'true'
+        run: npm ci && npx playwright install --with-deps chromium
+      - if: steps.guard.outputs.run == 'true'
+        run: npm run build
+      - if: steps.guard.outputs.run == 'true'
+        name: Playwright
+        run: |
+          npm start &
+          for i in $(seq 1 60); do curl -fs -o /dev/null http://localhost:3000/login && break; sleep 1; done
+          E2E_BASE_URL=http://localhost:3000 npm run e2e
+      - if: failure() && steps.guard.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

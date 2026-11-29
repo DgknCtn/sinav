@@ -3,7 +3,7 @@
 TYT/AYT deneme sonuçlarını Edesis PDF'lerinden içe aktaran, kullanıcıya doğrulatan ve analiz eden özel web uygulaması.
 Ürün gereksinimleri: [`claude.md`](./claude.md) · Veri yönetimi: [`docs/veri-yonetimi.md`](./docs/veri-yonetimi.md)
 
-**Yığın:** Next.js 16 (App Router, Cache Components) · Supabase (Postgres + Auth + özel Storage) · Tailwind + shadcn/ui · Recharts · Zod · unpdf (pdf.js) · Vitest · Playwright
+**Yığın:** Next.js 16 (App Router, Cache Components) · Supabase (Postgres + Auth + özel Storage + pg_cron) · Tailwind + shadcn/ui · Recharts · Zod · unpdf (pdf.js) · @react-pdf/renderer · Vitest · Playwright + axe
 
 ## Özellikler
 
@@ -16,12 +16,17 @@ TYT/AYT deneme sonuçlarını Edesis PDF'lerinden içe aktaran, kullanıcıya do
   sonradan yüklenince kayıt tamamlanır.
 - **Mükerrer kontrolü** (dosya özeti + tür/tarih/ad), **idempotent onay**, tek transaction'da kayıt (Postgres RPC).
 - **Elle giriş** (TYT/AYT) — AYT PDF şablonu doğrulanana kadar AYT için bu yol kullanılır.
-- **Genel bakış:** KPI'lar (son/en yüksek/son 3 ortalama, önceki karşılaştırılabilir sınava göre değişim, sıralama,
-  hedef), TYT ve AYT için ayrı eğilim grafikleri, son sınav özeti, güçlü/zayıf alanlar, öncelikli tekrar listesi.
+- **Genel bakış:** özet kartı (son deneme ve değişim, YKS geri sayımı, "bugün odaklan" konusu, haftalık plan ilerlemesi),
+  TYT/AYT göstergeleri, kurala dayalı "öne çıkanlar" (rekor, 3 denemelik seri, düşüş, artan boşlar, yanlış oranı,
+  hedef hızı), eğilim grafikleri, son sınav özeti, güçlü/gelişmeli dersler.
+- **Haftalık plan:** önerilerden tek dokunuşla görev, elle görev; görev tamamlanınca bağlı öneri de kapanır.
+- **Ders net hedefleri:** ders başına hedef, ilerleme ve hedefe yetişmek için gereken hız.
+- **Veli raporu:** son 30 gün / 3 ay / 1 yıl için tek tıkla PDF (eğilim, denemeler, konular, hedefler, plan).
 - **Sınavlarım, sınav ayrıntısı, düzenleme (revizyon geçmişiyle), silme, iki sınav karşılaştırması.**
 - **Ders analizi** (ders başına net ve D/Y/B eğilimleri), **Konular** (konu × sınav tablosu, açıklanabilir öneri kuralı,
   tamamlandı/ertele, konu birleştirme), **Hedefler** (ÖSYM eşdeğerine göre mesafe, yüzdelik eğilimi).
-- **Ayarlar:** profil, JSON dışa aktarma, tüm verileri silme.
+- **Ayarlar:** profil (AYT puan türü, YKS tarihi), açık/koyu tema, veli raporu, JSON dışa aktarma, tüm verileri silme.
+- **Mobil öncelikli arayüz:** alt menü, kart görünümleri, 40 px dokunma hedefleri, ana ekrana eklenebilir (manifest).
 
 ## Kurulum
 
@@ -41,8 +46,22 @@ TYT/AYT deneme sonuçlarını Edesis PDF'lerinden içe aktaran, kullanıcıya do
 
 ### Vercel'e dağıtım
 
-Projeyi Vercel'e bağlayıp `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` ve
-`NEXT_PUBLIC_SITE_URL` (üretim adresi) değişkenlerini tanımlayın. Node.js 22+ önerilir.
+1. vercel.com → *Add New → Project* → GitHub'daki `sinav` reposunu içe aktarın (çerçeve otomatik: Next.js).
+2. Ortam değişkenleri: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
+   `NEXT_PUBLIC_SITE_URL` (üretim adresi, ör. `https://sinav-takip.vercel.app`; üretimde zorunlu).
+3. Supabase → Authentication → URL Configuration: *Site URL* = üretim adresi, *Redirect URLs*'e
+   `<üretim adresi>/auth/confirm` ekleyin.
+4. Bölge `vercel.json` ile Supabase'e yakın `dub1` (İrlanda); PDF uçlarında `maxDuration = 30`.
+5. Önerilen: Vercel → Firewall'da `/login` (POST), `/api/imports` ve `/api/imports/*/confirm` için hız sınırı kuralı.
+
+### CI ve yedekleme (GitHub Actions)
+
+- `.github/workflows/ci.yml`: her push/PR'da lint, tip, birim testleri, derleme, `npm audit`. Gizli değişkenler
+  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `E2E_EMAIL`, `E2E_PASSWORD` tanımlıysa
+  main'e push'ta Playwright testleri de çalışır.
+- `.github/workflows/backup.yml`: her pazartesi şifreli (AES-256) veritabanı yedeği; `SUPABASE_DB_URL` ve
+  `BACKUP_PASSPHRASE` gizli değişkenlerini ister. Ayrıntı: [`docs/veri-yonetimi.md`](./docs/veri-yonetimi.md).
+- `.github/dependabot.yml`: haftalık bağımlılık güncellemeleri.
 
 ## Komutlar
 
@@ -50,7 +69,7 @@ Projeyi Vercel'e bağlayıp `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PU
 |---|---|
 | `npm run dev` / `npm run build` | Geliştirme sunucusu / üretim derlemesi |
 | `npm run lint` / `npm run typecheck` | Statik kontroller |
-| `npm test` | Vitest: ayrıştırıcı, doğrulama, analitik, bileşen render ve **PGlite üzerinde gerçek migration + RLS + RPC** testleri |
+| `npm test` / `npm run test:coverage` | Vitest: ayrıştırıcı, doğrulama, analitik, servisler, rapor, bileşen render ve **PGlite üzerinde gerçek migration + RLS + RPC** testleri |
 | `npm run e2e` | Playwright uçtan uca testler (aşağıya bakın) |
 | `npm run db:push` / `npm run db:types` | Migration'ları uygula / tipleri üret |
 
@@ -60,10 +79,12 @@ Gerçek sınav PDF'leri kişisel veri içerdiğinden repoda tutulmaz. `tests/fix
 `tyt-mikroorijinal-2026-10-09.pdf` adıyla konduğunda altın test ve entegrasyon testleri çalışır, yoksa atlanır.
 Yeni bir rapor biçimi desteklendiğinde örneği bu klasöre ekleyip altın testini yazın (regresyon güvencesi).
 
-E2E testleri bir **test** Supabase projesi ve kullanıcısı ister:
+E2E testleri aynı Supabase projesinde **ayrı bir test kullanıcısıyla** çalışır (RLS ile gerçek veriden yalıtılmış).
+Testler yalnızca e-postası `e2e` ile başlayan hesabı kabul eder ve başta/sonda o hesabın verisini siler:
 ```bash
 npx playwright install chromium
-E2E_EMAIL=... E2E_PASSWORD=... npm run e2e
+# .env.local içinde E2E_EMAIL=e2e-…  ve E2E_PASSWORD=…
+npm run e2e          # masaüstü + mobil; akışlar, taşma ve axe (WCAG 2 A/AA) kontrolü
 ```
 
 ## API
@@ -82,6 +103,7 @@ GET    /api/goals  POST /api/goals  PATCH|DELETE /api/goals/{id}
 GET    /api/recommendations  PATCH /api/recommendations/{id} {status, priority?}
 GET    /api/documents/{id}/download      (60 sn imzalı URL'ye yönlendirir)
 GET    /api/export                       (tüm verilerin JSON dökümü)
+GET    /api/reports?days=30|90|365       (veli için PDF gelişim raporu)
 ```
 
 ## Mimari notlar
@@ -89,7 +111,11 @@ GET    /api/export                       (tüm verilerin JSON dökümü)
 - `lib/parser/edesis` — saf ayrıştırıcı (`parseEdesisPdf(buffer) → {draft, confidence, warnings}`), `PARSER_VERSION`
 - `lib/parser/validate.ts` — kayıt öncesi tutarlılık kontrolleri (sunucu ve istemcide aynı kod)
 - `supabase/migrations` — şema, RLS, `confirm_import` / `update_exam` RPC'leri (security invoker)
-- `lib/analytics` — eğilim, karşılaştırma, hedef ve konu öneri kuralları (saf fonksiyonlar, test edilir)
+- `lib/analytics` — eğilim, karşılaştırma, hedef, içgörü ve konu öneri kuralları (saf fonksiyonlar, test edilir)
+- `lib/report` — rapor modeli (saf) ve PDF belgesi; yazı tipleri `lib/report/fonts` (SIL OFL)
+- `lib/supabase/paginate.ts` — PostgREST'in 1000 satır sınırına takılmadan okuma
+- Güvenlik: CSP ve güvenlik başlıkları (`next.config.ts`), açık yönlendirme koruması (`lib/auth/redirect.ts`),
+  API hataları JSON olarak döner ve `instrumentation.ts` ile yapılandırılmış log üretir.
 - `proxy.ts` yalnızca yönlendirir; yetki kontrolü `requireUser()` / `getApiContext()` ve RLS ile yapılır.
 
 ## Bilinen sınırlar

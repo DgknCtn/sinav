@@ -15,6 +15,9 @@ import { listRecommendations } from "@/lib/topics/service";
 
 const PERIODS = new Set([30, 90, 365]);
 
+// PDF ayrıştırma/üretimi varsayılan sunucusuz süre sınırını aşabilir
+export const maxDuration = 30;
+
 /** GET /api/reports?days=30|90|365 — veli için PDF gelişim raporu (indirilir). */
 export const GET = withErrorHandling("reports_get", async (request: NextRequest) => {
   const ctx = await getApiContext();
