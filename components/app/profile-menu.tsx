@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDownIcon, LogOutIcon, SettingsIcon, UserRoundIcon } from "lucide-react";
+import { ChevronDownIcon, FileDownIcon, LogOutIcon, SettingsIcon, UserRoundIcon } from "lucide-react";
 import { signOut } from "@/lib/auth/actions";
 import {
   DropdownMenu,
@@ -38,6 +38,9 @@ export function ProfileMenu({ name }: { name: React.ReactNode }) {
           <DropdownMenuLabel>Hesap</DropdownMenuLabel>
           <DropdownMenuItem className="py-2" render={<Link href="/settings" />}>
             <SettingsIcon aria-hidden /> Ayarlar
+          </DropdownMenuItem>
+          <DropdownMenuItem className="py-2" render={<a href="/api/reports?days=30" />}>
+            <FileDownIcon aria-hidden /> Veli raporu (son 30 gün)
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

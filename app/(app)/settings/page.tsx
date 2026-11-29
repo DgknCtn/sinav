@@ -4,6 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
 import { ThemeToggle } from "@/components/app/theme-toggle";
+import { ReportDownload } from "@/components/report/report-download";
 import { DeleteAllDataForm, ProfileForm } from "@/components/settings/settings-forms";
 import { requireProfile } from "@/lib/auth/session";
 
@@ -36,6 +37,19 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <ThemeToggle className="w-full sm:w-auto" />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Veli raporu</CardTitle>
+            <CardDescription>
+              Seçilen dönemin net eğilimi, denemeler, öncelikli konular, hedef durumu ve çalışma planı tek sayfalık PDF olarak
+              hazırlanır. Yazdırılabilir ve paylaşılabilir.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ReportDownload />
           </CardContent>
         </Card>
 

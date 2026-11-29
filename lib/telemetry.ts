@@ -14,7 +14,8 @@ export type ProductEvent =
   | "analytics_dashboard_viewed"
   | "goal_created"
   | "recommendation_viewed"
-  | "recommendation_completed";
+  | "recommendation_completed"
+  | "report_downloaded";
 
 export function track(event: ProductEvent, props: Record<string, string | number | boolean | null> = {}) {
   if (process.env.NODE_ENV === "test") return;

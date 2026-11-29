@@ -37,7 +37,9 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   // pdf.js sunucuda paketlenmeden Node modülü olarak yüklenir
-  serverExternalPackages: ["unpdf"],
+  serverExternalPackages: ["unpdf", "@react-pdf/renderer"],
+  // Rapor yazı tipleri çalışma anında diskten okunur; sunucusuz pakete dahil edilmeli
+  outputFileTracingIncludes: { "/api/reports": ["./lib/report/fonts/*.ttf"] },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
