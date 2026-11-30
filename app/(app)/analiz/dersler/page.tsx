@@ -26,7 +26,7 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/analiz/
   if (all.length === 0) {
     return (
       <>
-        <PageHeader title="Ders Analizi" />
+        <PageHeader title="Dersler" titleHidden />
         <EmptyState
           icon={BookOpenIcon}
           title="Henüz analiz edilecek sınav yok"
@@ -45,8 +45,9 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/analiz/
   return (
     <>
       <PageHeader
-        title="Ders Analizi"
-        description="Bir dersteki net artışı, o dersin her konusunda başarı arttığı anlamına gelmez; konu düzeyi için Konular sayfasına bakın."
+        title="Dersler"
+        titleHidden
+        description="Her dersin net eğilimi ve doğru/yanlış/boş dağılımı. Konu düzeyi için Konular sekmesine bakın."
       />
       <FilterBar action="/analiz/dersler" filters={{ ...filters, type }} allowAllTypes={false} />
 

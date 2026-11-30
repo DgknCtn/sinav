@@ -33,7 +33,7 @@ export default async function TopicsPage({ searchParams }: PageProps<"/analiz/ko
   if (facts.length === 0) {
     return (
       <>
-        <PageHeader title="Konular" />
+        <PageHeader title="Konular" titleHidden />
         <EmptyState
           icon={ListChecksIcon}
           title="Henüz konu bazlı sonuç yok"
@@ -83,7 +83,7 @@ export default async function TopicsPage({ searchParams }: PageProps<"/analiz/ko
 
   return (
     <>
-      <PageHeader title="Konular" description="Soru bazlı sonuçlardan konu performansı ve öncelikli tekrar listesi." />
+      <PageHeader title="Konular" titleHidden description="En çok kaçırılan konular ve konu konu doğruluk." />
       <FilterBar
         action="/analiz/konular"
         filters={{ ...filters, type, subject }}
@@ -102,7 +102,7 @@ export default async function TopicsPage({ searchParams }: PageProps<"/analiz/ko
                 <summary className="inline cursor-pointer underline-offset-4 hover:underline">Kural nasıl çalışır?</summary>
                 <span className="mt-2 block">
                   {RECOMMENDATION_RULE_VERSION}: TYT ve AYT için ayrı ayrı son {WINDOW_EXAMS} denemede en az 2 sorusu olan konular
-                  için skor = yanlış oranı + 0,7 × boş oranı (+0,2 en son denemede kaçırıldıysa); skor ≥ {formatNet(THRESHOLD)} ise
+                  için skor = yanlış oranı + 0,7 × boş oranı (+0,2 son denemede kaçırıldıysa); skor ≥ {formatNet(THRESHOLD)} ise
                   önerilir. Tamamladığınız bir konu sonraki denemede yine kaçırılırsa listeye geri döner.
                 </span>
               </details>

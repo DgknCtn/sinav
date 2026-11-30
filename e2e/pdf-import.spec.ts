@@ -16,7 +16,7 @@ test("PDF yükle → düzelt → kaydet → mükerrer uyarısı", async ({ page 
 
   await page.goto("/import", { waitUntil: "networkidle" }); // dosya seçimi hidrasyondan sonra işlenir
   await page.locator('input[type="file"]').setInputFiles(PDF);
-  await page.getByRole("button", { name: "Yükle ve sonuçları çıkar" }).click();
+  // Seçilen dosya kendiliğinden yüklenir
   await page.waitForURL(/\/import\/[0-9a-f-]+$/);
   await expect(page.getByText("Tüm tutarlılık kontrolleri geçti.")).toBeVisible();
   await page.getByLabel("Kitapçık").fill("A");
@@ -27,7 +27,7 @@ test("PDF yükle → düzelt → kaydet → mükerrer uyarısı", async ({ page 
   // Veri sıfırlanarak başlandığı için ikinci yükleme her zaman mükerrer uyarısı verir
   await page.goto("/import", { waitUntil: "networkidle" }); // dosya seçimi hidrasyondan sonra işlenir
   await page.locator('input[type="file"]').setInputFiles(PDF);
-  await page.getByRole("button", { name: "Yükle ve sonuçları çıkar" }).click();
+  // Seçilen dosya kendiliğinden yüklenir
   await page.waitForURL(/\/import\/[0-9a-f-]+$/);
   await expect(page.getByText("Muhtemel mükerrer kayıt")).toBeVisible();
   await page.getByRole("button", { name: "İptal et" }).click();

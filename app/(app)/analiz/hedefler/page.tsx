@@ -59,7 +59,8 @@ export default async function GoalsPage() {
     <>
       <PageHeader
         title="Hedefler"
-        description="Üniversite hedefini ve ders bazlı net hedeflerini takip et. Deneme sonuçlarından kesin yerleştirme sonucu çıkarılmaz."
+        titleHidden
+        description="Üniversite ve ders hedefleri. Deneme sonuçlarından kesin yerleştirme sonucu çıkarılmaz."
       />
       <div className="space-y-8">
         <section aria-labelledby="uni-goals" className="space-y-4">

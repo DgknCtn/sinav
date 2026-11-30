@@ -6,8 +6,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
 import { SourceBadge } from "@/components/app/source-badge";
-import { StatCard } from "@/components/app/stat-card";
 import { Delta, NotInPdf } from "@/components/common/status-text";
+import { DigitBoxes } from "@/components/dashboard/digit-boxes";
 import { DeleteExamDialog } from "@/components/exams/delete-exam-dialog";
 import { OutcomeBadge, QuestionResults } from "@/components/exams/question-results";
 import { percentile, previousComparable, subjectResult } from "@/lib/analytics/series";
@@ -62,7 +62,7 @@ export default async function ExamDetailPage({ params, searchParams }: PageProps
     <>
       <PageHeader
         title={exam.exam_name}
-        description={`${exam.exam_type} · ${formatDate(exam.exam_date)}${exam.booklet ? ` · Kitapçık ${exam.booklet}` : ""}`}
+        description={`${exam.exam_type}, ${formatDate(exam.exam_date)}${exam.booklet ? `, kitapçık ${exam.booklet}` : ""}`}
         actions={
           <>
             <Link href={`/exams/${exam.id}/edit`} className={buttonVariants({ variant: "outline" })}>
@@ -83,34 +83,43 @@ export default async function ExamDetailPage({ params, searchParams }: PageProps
         </p>
       ) : null}
 
-      <div className="mb-6 flex flex-wrap items-center gap-2 text-sm">
-        <SourceBadge kind={exam.source_kind} />
-        {partial ? (
-          <span className="text-muted-foreground">
-            Bu kayıt başka bir raporun geçmiş tablosundan oluşturuldu; doğru/yanlış/boş ve konu bilgisi yok. Bu sınavın PDF&apos;ini
-            yükleyerek tamamlayabilirsiniz.
-          </span>
-        ) : null}
-      </div>
+      {partial ? (
+        <p className="mb-6 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          <SourceBadge kind={exam.source_kind} /> Bu kayıt başka bir raporun geçmiş tablosundan oluşturuldu; doğru, yanlış, boş ve
+          konu bilgisi yok. Bu sınavın PDF&apos;ini yükleyerek tamamlayabilirsiniz.
+        </p>
+      ) : null}
 
       <div className="space-y-6">
-        <section aria-label="Toplam sonuçlar" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <StatCard
-            label="Toplam net"
-            value={formatNet(exam.total_net)}
-            footer={
-              prev ? (
-                <span className="flex flex-wrap items-center gap-1">
-                  <Delta value={exam.total_net != null && prev.total_net != null ? exam.total_net - prev.total_net : null} />
-                  <span className="text-muted-foreground">{prev.exam_name} sınavına göre</span>
-                </span>
-              ) : undefined
-            }
-          />
-          <StatCard label="Doğru" value={exam.correct_count ?? "—"} />
-          <StatCard label="Yanlış" value={exam.incorrect_count ?? "—"} />
-          <StatCard label="Boş" value={exam.blank_count ?? "—"} />
-          <StatCard label={`Puan${exam.score_type ? ` (${exam.score_type})` : ""}`} value={exam.score != null ? formatNet(exam.score) : "—"} />
+        <section aria-label="Toplam sonuç" className="flex flex-wrap items-end gap-x-6 gap-y-3 rounded-[10px] border-[1.5px] border-foreground bg-card p-4">
+          <div className="flex items-end gap-2">
+            <DigitBoxes value={exam.total_net} label="net" />
+            <span className="pb-1.5 text-sm text-muted-foreground">net</span>
+          </div>
+          <dl className="flex flex-wrap gap-x-5 gap-y-1 pb-1 text-sm">
+            {prev && exam.total_net != null && prev.total_net != null ? (
+              <div className="flex gap-1.5">
+                <dt className="sr-only">Önceki denemeye göre</dt>
+                <dd>
+                  <Delta value={exam.total_net - prev.total_net} /> <span className="text-muted-foreground">önceki denemeye göre</span>
+                </dd>
+              </div>
+            ) : null}
+            {exam.correct_count != null ? (
+              <div className="flex gap-1.5">
+                <dt className="text-muted-foreground">Doğru / yanlış / boş</dt>
+                <dd className="font-semibold tabular-nums">
+                  {exam.correct_count} / {exam.incorrect_count ?? "—"} / {exam.blank_count ?? "—"}
+                </dd>
+              </div>
+            ) : null}
+            {exam.score != null ? (
+              <div className="flex gap-1.5">
+                <dt className="text-muted-foreground">Puan{exam.score_type ? ` (${exam.score_type})` : ""}</dt>
+                <dd className="font-semibold tabular-nums">{formatNet(exam.score)}</dd>
+              </div>
+            ) : null}
+          </dl>
         </section>
 
         <Card>

@@ -37,12 +37,7 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
     <>
       <PageHeader
         title="Sınavlarım"
-        description="En yeniden en eskiye. Karşılaştırmak için iki sınavı işaretleyin."
-        actions={
-          <Link href="/import" className={buttonVariants()}>
-            <FileUpIcon aria-hidden /> Yeni sınav
-          </Link>
-        }
+        description="En yeniden en eskiye."
       />
       {sp.deleted ? (
         <p role="status" className="mb-4 rounded-lg border border-success/30 bg-success-soft px-3 py-2 text-sm">Sınav kaydı silindi.</p>
@@ -66,7 +61,7 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
                 <ul className="space-y-2 md:hidden" aria-label="Sınav geçmişi">
                   {exams.map((e) => (
                     <li key={e.id} className="relative flex items-stretch overflow-hidden rounded-xl border bg-card">
-                      <label className="flex w-12 shrink-0 cursor-pointer items-center justify-center border-r has-checked:bg-accent">
+                      <label className="flex w-12 shrink-0 cursor-pointer items-center justify-center border-r has-checked:bg-accent group-data-[selecting=false]/cmp:hidden">
                         <input
                           type="checkbox"
                           name="pick"
@@ -98,7 +93,7 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
                                 {s.shortName} {formatNet(net)}
                               </span>
                             ))}
-                          <SourceBadge kind={e.source_kind} />
+                          {e.source_kind === "history_table" ? <SourceBadge kind={e.source_kind} /> : null}
                         </div>
                       </Link>
                     </li>
@@ -112,20 +107,20 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
                       <caption className="sr-only">Sınav geçmişi</caption>
                       <thead>
                         <tr className="border-b text-left text-xs text-muted-foreground">
-                          <th scope="col" className="w-10 py-2"><span className="sr-only">Karşılaştırma için seç</span></th>
+                          <th scope="col" className="w-10 py-2 group-data-[selecting=false]/cmp:hidden"><span className="sr-only">Karşılaştırma için seç</span></th>
                           <th scope="col" className="py-2 font-medium">Tarih</th>
                           <th scope="col" className="py-2 font-medium">Sınav</th>
                           <th scope="col" className="py-2 font-medium">Tür</th>
                           <th scope="col" className="py-2 text-right font-medium">Toplam net</th>
                           <th scope="col" className="py-2 pl-4 font-medium">Test netleri</th>
                           <th scope="col" className="py-2 text-right font-medium">Genel sıralama</th>
-                          <th scope="col" className="py-2 pl-4 font-medium">Kaynak</th>
+                          <th scope="col" className="py-2 pl-4 font-medium"><span className="sr-only">Not</span></th>
                         </tr>
                       </thead>
                       <tbody>
                         {exams.map((e) => (
                           <tr key={e.id} className="border-b last:border-0 hover:bg-muted/40 has-checked:bg-accent/60">
-                            <td className="py-1">
+                            <td className="py-1 group-data-[selecting=false]/cmp:hidden">
                               <label className="flex size-9 cursor-pointer items-center justify-center">
                                 <input
                                   type="checkbox"
@@ -160,7 +155,7 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
                               )}
                             </td>
                             <td className="py-2 pl-4">
-                              <SourceBadge kind={e.source_kind} />
+                              {e.source_kind === "history_table" ? <SourceBadge kind={e.source_kind} /> : null}
                             </td>
                           </tr>
                         ))}

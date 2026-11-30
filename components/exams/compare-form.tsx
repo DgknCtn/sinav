@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 export function CompareForm({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLFormElement>(null);
   const [count, setCount] = useState(0);
+  // Seçim kutuları yalnızca karşılaştırma modunda görünür; liste normalde sade kalır
+  const [selecting, setSelecting] = useState(false);
 
   const picks = () => [...(ref.current?.querySelectorAll<HTMLInputElement>('input[name="pick"]') ?? [])];
   const onChange = (e: React.FormEvent<HTMLFormElement>) => {
@@ -34,6 +36,7 @@ export function CompareForm({ children }: { children: React.ReactNode }) {
   const clear = () => {
     picks().forEach((i) => (i.checked = false));
     setCount(0);
+    setSelecting(false);
   };
 
   return (
@@ -55,19 +58,34 @@ export function CompareForm({ children }: { children: React.ReactNode }) {
         }
       }}
     >
-      {children}
+      <div className="mb-3 flex justify-end">
+        <Button type="button" variant={selecting ? "secondary" : "outline"} onClick={() => (selecting ? clear() : setSelecting(true))}>
+          {selecting ? (
+            <>
+              <XIcon aria-hidden /> Seçimi bitir
+            </>
+          ) : (
+            <>
+              <GitCompareIcon aria-hidden /> İki sınavı karşılaştır
+            </>
+          )}
+        </Button>
+      </div>
+      <div data-selecting={selecting} className="group/cmp">
+        {children}
+      </div>
       <div
         aria-live="polite"
         className={
-          count > 0
+          selecting
             ? "fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 px-4 pb-3 md:bottom-0 md:pb-[calc(env(safe-area-inset-bottom)+1rem)]"
             : "sr-only"
         }
       >
-        {count > 0 ? (
+        {selecting ? (
           <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl border bg-popover p-2 pl-4 shadow-lg">
             <p className="flex-1 text-sm">
-              {count === 2 ? "2 sınav seçildi" : "Karşılaştırmak için bir sınav daha seçin"}
+              {count === 2 ? "2 sınav seçildi" : count === 1 ? "Bir sınav daha seçin" : "Karşılaştırılacak iki sınavı seçin"}
             </p>
             <Button type="button" variant="ghost" size="icon-sm" aria-label="Seçimi temizle" onClick={clear}>
               <XIcon />

@@ -35,7 +35,7 @@ describe("konu önerileri (topic-rule-v2)", () => {
     ];
     const s = computeTopicSignals(facts).find((x) => x.topic_id === "hareket")!;
     expect(s.missedInLatest).toBe(false);
-    expect(s.reason).not.toContain("En son denemede");
+    expect(s.reason).not.toContain("Son denemede");
     expect(s.lastMissedDate).toBe("2026-04-08");
   });
 

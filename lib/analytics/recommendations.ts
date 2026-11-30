@@ -92,10 +92,9 @@ export function computeTopicSignals(facts: QuestionFact[]): TopicSignal[] {
     const parts = [];
     if (wrong) parts.push(`${wrong} yanlış`);
     if (blank) parts.push(`${blank} boş`);
+    // Veliler de okuyacağı için kısa: "Son 5 denemede 25 sorudan 8 yanlış, 9 boş. Son denemede de kaçırıldı."
     const reason =
-      `Son ${exams} denemede bu konudaki ${questions} sorunun ${parts.join(" ve ")} ` +
-      `(doğruluk %${Math.round((correct / questions) * 100)}).` +
-      (missedInLatest ? " En son denemede de kaçırıldı." : "");
+      `Son ${exams} denemede ${questions} sorudan ${parts.join(", ")}.` + (missedInLatest ? " Son denemede de kaçırıldı." : "");
 
     signals.push({
       topic_id: topicId,

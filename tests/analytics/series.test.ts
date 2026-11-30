@@ -146,9 +146,8 @@ describe("konu önerileri", () => {
       f("e2", "2026-09-10", "tek", "wrong"),
     ]);
     expect(signals.map((s) => s.topic_id)).toEqual(["oran"]);
-    expect(signals[0].reason).toContain("3 sorunun 2 yanlış");
-    expect(signals[0].reason).toContain("En son denemede de kaçırıldı");
-  });
+    expect(signals[0].reason).toBe("Son 2 denemede 3 sorudan 2 yanlış. Son denemede de kaçırıldı.");
+      });
 
   it("boş ağırlıklı konular 'pratik' türündedir", () => {
     const s = computeTopicSignals([f("e1", "2026-09-01", "x", "blank"), f("e2", "2026-09-02", "x", "blank")]);

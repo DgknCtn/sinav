@@ -13,7 +13,7 @@ async function LoginFormWithParams({ searchParams }: Pick<PageProps<"/login">, "
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <AuthShell title="Giriş yap" description="Özel hesabınızla oturum açın.">
+    <AuthShell title="Giriş yap" description="Ailenizin ortak hesabıyla oturum açın.">
       <Suspense fallback={<LoginForm />}>
         <LoginFormWithParams searchParams={searchParams} />
       </Suspense>

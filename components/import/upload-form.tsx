@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { FileUpIcon, Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -16,28 +16,7 @@ export function UploadForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function pick(f: File | undefined | null) {
-    setError(null);
-    if (!f) return;
-    if (f.size > MAX_BYTES) {
-      setError("Dosya 4 MB sınırını aşıyor.");
-      return;
-    }
-    setFile(f);
-  }
-
-  // Yavaş bağlantıda dosya, sayfa etkileşimli olmadan seçilmiş olabilir; seçim kaybolmasın
-  useEffect(() => {
-    const early = inputRef.current?.files?.[0];
-    if (early) pick(early);
-  }, []);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!file) {
-      setError("Önce bir PDF dosyası seçin.");
-      return;
-    }
+  async function upload(file: File) {
     setBusy(true);
     setError(null);
     try {
@@ -57,6 +36,35 @@ export function UploadForm() {
     }
   }
 
+  // Seçilen dosya hemen yüklenir: telefonda "seç" ve "yükle" iki ayrı dokunuş olmasın
+  function pick(f: File | undefined | null) {
+    setError(null);
+    if (!f) return;
+    if (f.size > MAX_BYTES) {
+      setError("Dosya 4 MB sınırını aşıyor.");
+      return;
+    }
+    setFile(f);
+    void upload(f);
+  }
+
+  // Yavaş bağlantıda dosya, sayfa etkileşimli olmadan seçilmiş olabilir; seçim kaybolmasın
+  const pickEarly = useEffectEvent(() => {
+    const early = inputRef.current?.files?.[0];
+    if (early) pick(early);
+  });
+  useEffect(() => pickEarly(), []);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!file) {
+      setError("Önce bir PDF dosyası seçin.");
+      return;
+    }
+    await upload(file);
+  }
+
+
   return (
     <form onSubmit={submit} className="space-y-4">
       <label
@@ -72,15 +80,22 @@ export function UploadForm() {
           pick(e.dataTransfer.files?.[0]);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed bg-background px-6 py-12 text-center transition-colors focus-within:border-ring hover:bg-muted/50",
+          "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-[10px] border-2 border-dashed border-form/60 bg-card px-6 py-8 text-center transition-colors focus-within:border-ring hover:bg-muted/50 md:py-12",
           dragging && "border-primary bg-muted/60",
         )}
       >
         <FileUpIcon className="size-10 text-muted-foreground" aria-hidden />
-        <span className="font-medium">
-          {file ? file.name : "Edesis sonuç PDF'ini sürükleyip bırakın veya seçin"}
+        <span className="font-semibold">
+          {file ? (
+            file.name
+          ) : (
+            <>
+              <span className="md:hidden">Sonuç PDF&apos;ini seç</span>
+              <span className="hidden md:inline">Sonuç PDF&apos;ini sürükleyip bırakın veya seçin</span>
+            </>
+          )}
         </span>
-        <span className="text-sm text-muted-foreground">Yalnızca metin tabanlı PDF · en fazla 4 MB</span>
+        <span className="text-sm text-muted-foreground">Kurs portalında Sınavlarım → sonuç PDF&apos;ini indir, sonra buradan seç. En fazla 4 MB.</span>
         <input
           ref={inputRef}
           id="pdf"
@@ -102,9 +117,9 @@ export function UploadForm() {
         ) : null}
       </div>
 
-      <Button type="submit" disabled={busy || !file}>
+      <Button type="submit" className="w-full md:w-auto" disabled={busy || !file}>
         {busy ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
-        {busy ? "İşleniyor…" : "Yükle ve sonuçları çıkar"}
+        {busy ? "İşleniyor…" : file ? "Tekrar dene" : "Yükle ve sonuçları çıkar"}
       </Button>
     </form>
   );

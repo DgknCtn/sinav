@@ -92,7 +92,7 @@ test("geçersiz dosya açıklayıcı hatayla reddedilir", async ({ page }) => {
   await ensureProfile(page);
   await page.goto("/import", { waitUntil: "networkidle" }); // dosya seçimi hidrasyondan sonra işlenir
   await page.locator('input[type="file"]').setInputFiles({ name: "not.pdf", mimeType: "application/pdf", buffer: Buffer.from("bu bir pdf değil") });
-  await page.getByRole("button", { name: "Yükle ve sonuçları çıkar" }).click();
+  // Seçilen dosya kendiliğinden yüklenir
   // Next.js'in sayfa geçişi duyurucusu da role="alert" taşır; mesajla süzülür
   await expect(page.getByRole("alert").filter({ hasText: "geçerli bir PDF değil" })).toBeVisible();
 });

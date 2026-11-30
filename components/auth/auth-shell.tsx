@@ -1,4 +1,4 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BrandMark } from "@/components/app/brand-mark";
 
 export function AuthShell({
   title,
@@ -10,18 +10,24 @@ export function AuthShell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-muted/40 px-4 py-10">
-      <div className="w-full max-w-sm space-y-6">
-        <p className="text-center text-sm font-semibold tracking-tight text-muted-foreground">
-          Sınav Takip
-        </p>
-        <Card>
-          <CardHeader>
-            <CardTitle>{title}</CardTitle>
-            {description ? <CardDescription>{description}</CardDescription> : null}
-          </CardHeader>
-          <CardContent>{children}</CardContent>
-        </Card>
+    <main className="flex min-h-svh flex-col items-center bg-background px-4 pt-[max(3rem,12svh)] pb-10">
+      <div className="w-full max-w-sm space-y-8">
+        <div className="space-y-3">
+          <BrandMark className="size-12" />
+          <div>
+            <p className="text-2xl font-bold tracking-tight">Sınav Takip</p>
+            <p className="text-sm text-muted-foreground">Deneme sonuçları, gidişat ve çalışma planı tek yerde.</p>
+          </div>
+        </div>
+        <section aria-labelledby="auth-title" className="space-y-5 border-t-[1.5px] border-form pt-5">
+          <div className="space-y-1">
+            <h1 id="auth-title" className="text-lg font-bold">
+              {title}
+            </h1>
+            {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+          </div>
+          {children}
+        </section>
       </div>
     </main>
   );

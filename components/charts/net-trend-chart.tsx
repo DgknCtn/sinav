@@ -135,13 +135,16 @@ export function NetTrendChart({
               tick={axis}
               tickLine={false}
               axisLine={{ stroke: "var(--chart-grid)" }}
-              minTickGap={compact ? 24 : 16}
+              minTickGap={compact ? 48 : 16}
+              // Telefonda az etiket: ilk ve son tarih her zaman görünür
+              interval={compact ? "preserveStartEnd" : "preserveEnd"}
             />
             <YAxis
               tick={axis}
               tickLine={false}
               axisLine={false}
               width={compact ? 40 : 44}
+              tickCount={compact ? 3 : 5}
               tickFormatter={(v: number) => formatNet(v).replace(",00", "")}
             />
             <Tooltip
