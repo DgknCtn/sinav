@@ -43,13 +43,15 @@ test("kurulum ve karşılama", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "İlk denemeni ekleyerek başla" })).toBeVisible();
 });
 
-test("elle TYT girişi → kayıt → onaylı silme", async ({ page }) => {
+test("elle TYT girişi → kayıt → onaylı silme", async ({ page, isMobile }) => {
   await ensureProfile(page);
   await page.goto("/import");
   await page.getByRole("button", { name: "TYT gir" }).click();
   await page.waitForURL(/\/import\/[0-9a-f-]+$/);
   await page.locator("#exam_name").fill("E2E Elle TYT");
   await page.locator("#exam_date").fill("2026-11-01");
+  // Telefonda doğrulama adım adımdır: ders tablosu 2. adımda, kaydet 3. adımda
+  if (isMobile) await page.getByRole("button", { name: /^2\. Dersler/ }).click();
   const fill = async (label: string, v: number) => {
     const el = page.locator(`input[aria-label="${label}"]:not([readonly])`);
     await el.fill(String(v));
@@ -58,6 +60,7 @@ test("elle TYT girişi → kayıt → onaylı silme", async ({ page }) => {
   await fill("Türkçe D", 30);
   await fill("Türkçe Y", 6);
   await expect(page.locator('input[aria-label="Toplam net"]')).toHaveValue("28,5");
+  if (isMobile) await page.getByRole("button", { name: "İleri" }).click();
   await page.getByRole("button", { name: "Sınavı kaydet" }).click();
   await page.waitForURL(/\/exams\/[0-9a-f-]+/);
   await expect(page.getByText("Sınav kaydedildi")).toBeVisible();

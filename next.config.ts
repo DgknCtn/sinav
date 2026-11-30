@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Geliştirme göstergesi ekran görüntülerine ve görsel testlere karışmasın
+  devIndicators: false,
   // pdf.js sunucuda paketlenmeden Node modülü olarak yüklenir
   serverExternalPackages: ["unpdf", "@react-pdf/renderer"],
   // Rapor yazı tipleri çalışma anında diskten okunur; sunucusuz pakete dahil edilmeli
@@ -49,7 +51,11 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Service worker her açılışta yenisi var mı diye kontrol edilir
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }] },
+    ];
   },
   turbopack: {
     rules: {

@@ -1,20 +1,26 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from "next/font/google";
+import { ServiceWorkerRegister } from "@/components/app/sw-register";
 import { ThemeProvider } from "@/components/app/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 // Okunurluk için tasarlanmış aile: öğrenci ve teknik olmayan veliler için aynı rahatlıkta.
 // Mono kesim yalnızca optik formun numara kutularındaki rakamlarda kullanılır.
+// next/font bu aile için yedek yazı tipi ölçülerini bilmiyor; ayarlama kapatılır, sistem yedeği verilir
 const atkinson = Atkinson_Hyperlegible_Next({
   variable: "--font-atkinson",
   subsets: ["latin", "latin-ext"],
+  adjustFontFallback: false,
+  fallback: ["system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
 });
 
 const atkinsonMono = Atkinson_Hyperlegible_Mono({
   variable: "--font-atkinson-mono",
   subsets: ["latin", "latin-ext"],
   weight: ["500", "700"],
+  adjustFontFallback: false,
+  fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
 });
 
 export const metadata: Metadata = {
@@ -46,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ThemeProvider>
           {children}
           <Toaster position="top-center" richColors closeButton />
+          <ServiceWorkerRegister />
         </ThemeProvider>
       </body>
     </html>

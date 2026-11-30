@@ -8,7 +8,7 @@ const PDF = process.env.E2E_PDF ?? "tests/fixtures/private/tyt-mikroorijinal-202
 test.describe.configure({ mode: "serial" });
 test.skip(!hasCredentials || !existsSync(PDF), "Test hesabı veya örnek PDF yok");
 
-test("PDF yükle → düzelt → kaydet → mükerrer uyarısı", async ({ page }) => {
+test("PDF yükle → düzelt → kaydet → mükerrer uyarısı", async ({ page, isMobile }) => {
   assertTestAccount();
   await login(page);
   await resetData(page);
@@ -20,6 +20,7 @@ test("PDF yükle → düzelt → kaydet → mükerrer uyarısı", async ({ page 
   await page.waitForURL(/\/import\/[0-9a-f-]+$/);
   await expect(page.getByText("Tüm tutarlılık kontrolleri geçti.")).toBeVisible();
   await page.getByLabel("Kitapçık").fill("A");
+  if (isMobile) await page.getByRole("button", { name: /^3\. Kontrol/ }).click();
   await page.getByRole("button", { name: "Sınavı kaydet" }).click();
   await page.waitForURL(/\/exams\/[0-9a-f-]+/);
   await expect(page.getByText("İçe aktarma sırasında düzeltildi")).toBeVisible();

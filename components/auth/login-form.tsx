@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,11 @@ export function LoginForm({ next, linkError }: { next?: string; linkError?: bool
   const [pending, setPending] = useState(false);
   // Sayfa etkileşimli olmadan gönderilirse form, parolayı adrese yazabilecek varsayılan davranışa düşer
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
+
+  // Giriş ekranına dönüldüyse (çıkış, oturum süresi) cihazda saklanan sayfa kopyaları silinir
+  useEffect(() => {
+    navigator.serviceWorker?.controller?.postMessage("clear-pages");
+  }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
-import { AlertTriangleIcon, CheckCircle2Icon, ExternalLinkIcon, InfoIcon, Loader2Icon, XCircleIcon } from "lucide-react";
+import { AlertTriangleIcon, CheckCircle2Icon, ExternalLinkIcon, FileTextIcon, InfoIcon, Loader2Icon, XCircleIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { updateExamAction } from "@/lib/exams/actions";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -127,6 +128,16 @@ export function ImportReview(props: Props) {
     });
   }
 
+  // Telefonda doğrulama üç adımdır; geniş ekranda tüm bölümler birlikte görünür
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const onStep = (n: 1 | 2 | 3) => (n === step ? "space-y-6" : "space-y-6 max-md:hidden");
+  const stepErrors = (n: 1 | 2 | 3) =>
+    errors.filter((e) => (n === 1 ? e.path.startsWith("exam.") : n === 2 ? /^(subjects|questions)\./.test(e.path) : false)).length;
+  const goStep = (n: 1 | 2 | 3) => {
+    setStep(n);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   const subjectOptions = draft.exam.exam_type ? subjectsFor(draft.exam.exam_type) : [];
   const questionsBySubject = groupQuestions(draft.questions);
   const historyCount = draft.history.filter((h) => historyRows.includes(h.row_no) && !h.is_current).length;
@@ -135,19 +146,65 @@ export function ImportReview(props: Props) {
     <div className={cn("grid gap-6", pdfUrl && "xl:grid-cols-[minmax(0,1fr)_400px]")}>
       <div className="min-w-0 space-y-6">
         {pdfUrl ? (
-          <a
-            href={pdfUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-sm hover:bg-muted/50 xl:hidden"
-          >
-            <span className="min-w-0">
-              <span className="block font-medium">PDF&apos;i yeni sekmede aç</span>
-              <span className="block truncate text-xs text-muted-foreground">{filename ?? "Yüklenen dosya"} · değerleri karşılaştırmak için</span>
-            </span>
-            <ExternalLinkIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          </a>
+          <Sheet>
+            <SheetTrigger
+              render={
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-3 rounded-[10px] border bg-card px-4 py-3 text-left text-sm hover:bg-muted/50 xl:hidden"
+                />
+              }
+            >
+              <span className="min-w-0">
+                <span className="block font-semibold">PDF&apos;i göster</span>
+                <span className="block truncate text-xs text-muted-foreground">{filename ?? "Yüklenen dosya"}, değerleri karşılaştırmak için</span>
+              </span>
+              <FileTextIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            </SheetTrigger>
+            <SheetContent side="bottom" className="h-[88svh] rounded-t-2xl">
+              <SheetHeader>
+                <SheetTitle>{filename ?? "Yüklenen PDF"}</SheetTitle>
+              </SheetHeader>
+              <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+                <iframe title="Yüklenen PDF" src={pdfUrl} className="min-h-0 w-full flex-1 rounded-lg border bg-background" />
+                <a href={pdfUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm underline-offset-4 hover:underline">
+                  Görünmüyorsa yeni sekmede aç <ExternalLinkIcon className="size-3.5" aria-hidden />
+                </a>
+              </div>
+            </SheetContent>
+          </Sheet>
         ) : null}
+
+        <nav aria-label="Doğrulama adımları" className="grid grid-cols-3 gap-1 rounded-lg border bg-card p-1 md:hidden">
+          {(
+            [
+              [1, "Özet"],
+              [2, "Dersler"],
+              [3, "Kontrol"],
+            ] as const
+          ).map(([n, label]) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => goStep(n)}
+              aria-current={step === n ? "step" : undefined}
+              className={cn(
+                "flex h-11 items-center justify-center gap-1.5 rounded-md text-sm",
+                step === n ? "bg-primary font-semibold text-primary-foreground" : "text-muted-foreground",
+              )}
+            >
+              {n}. {label}
+              {stepErrors(n) > 0 ? (
+                <span className="rounded-full bg-destructive px-1.5 text-[0.6875rem] font-bold text-white">
+                  {stepErrors(n)}
+                  <span className="sr-only"> hata</span>
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </nav>
+
+        <div className={onStep(1)}>
         {parserWarnings.length > 0 && (
           <Alert>
             <InfoIcon />
@@ -257,6 +314,9 @@ export function ImportReview(props: Props) {
           </CardContent>
         </Card>
 
+        </div>
+
+        <div className={onStep(2)}>
         {/* Ders sonuçları */}
         <Card>
           <CardHeader>
@@ -410,6 +470,9 @@ export function ImportReview(props: Props) {
           </CardContent>
         </Card>
 
+        </div>
+
+        <div className={onStep(1)}>
         {/* Puan ve sıralama */}
         <Card>
           <CardHeader>
@@ -463,6 +526,9 @@ export function ImportReview(props: Props) {
           </CardContent>
         </Card>
 
+        </div>
+
+        <div className={onStep(2)}>
         {/* Konu analizi */}
         {editing ? null : draft.questions.length > 0 ? (
           <Card>
@@ -526,6 +592,9 @@ export function ImportReview(props: Props) {
           </Alert>
         ) : null}
 
+        </div>
+
+        <div className={onStep(3)}>
         {/* Geçmiş sınavlar */}
         {!editing && draft.history.length > 0 && (
           <Card>
@@ -630,6 +699,8 @@ export function ImportReview(props: Props) {
           </CardContent>
         </Card>
 
+        </div>
+
         {/* Mobil: alt menünün üstünde sabit kaydetme çubuğu; ayrıntılar yukarıdaki kartta */}
         <div aria-hidden className="h-20 md:hidden" />
         <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t bg-background/95 px-4 py-2.5 backdrop-blur md:hidden">
@@ -646,10 +717,19 @@ export function ImportReview(props: Props) {
                 </span>
               )}
             </p>
-            <Button onClick={save} disabled={pending || errors.length > 0 || needsConsent}>
-              {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
-              Kaydet
-            </Button>
+            {step > 1 ? (
+              <Button variant="outline" onClick={() => goStep((step - 1) as 1 | 2)}>
+                Geri
+              </Button>
+            ) : null}
+            {step < 3 ? (
+              <Button onClick={() => goStep((step + 1) as 2 | 3)}>İleri</Button>
+            ) : (
+              <Button onClick={save} disabled={pending || errors.length > 0 || needsConsent}>
+                {pending ? <Loader2Icon className="animate-spin" aria-hidden /> : null}
+                Kaydet
+              </Button>
+            )}
           </div>
         </div>
       </div>

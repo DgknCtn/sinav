@@ -49,11 +49,23 @@ export function UploadForm() {
   }
 
   // Yavaş bağlantıda dosya, sayfa etkileşimli olmadan seçilmiş olabilir; seçim kaybolmasın
-  const pickEarly = useEffectEvent(() => {
+  const pickEarly = useEffectEvent(async () => {
     const early = inputRef.current?.files?.[0];
-    if (early) pick(early);
+    if (early) return pick(early);
+    // Android paylaşım menüsünden gelen PDF service worker önbelleğinde bekler
+    const shared = new URLSearchParams(window.location.search).get("paylasim");
+    if (shared === "hata") return setError("Paylaşılan dosya alınamadı; lütfen PDF'i buradan seçin.");
+    if (shared !== "1" || !("caches" in window)) return;
+    const cache = await caches.open("sinav-share");
+    const res = await cache.match("/shared-pdf");
+    if (!res) return;
+    await cache.delete("/shared-pdf");
+    const name = decodeURIComponent(res.headers.get("x-filename") ?? "sonuc.pdf");
+    pick(new File([await res.blob()], name, { type: "application/pdf" }));
   });
-  useEffect(() => pickEarly(), []);
+  useEffect(() => {
+    void pickEarly();
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
