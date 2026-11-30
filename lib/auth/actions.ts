@@ -25,13 +25,12 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     password: parsed.data.password,
   });
   if (error) {
-    // Ağ/sunucu hatası, yanlış parola ile aynı mesaja gizlenmez
-    if (error.status == null || error.status >= 500) {
-      logError("login_failed", error);
-      return { error: "Giriş servisine şu anda ulaşılamıyor. Lütfen biraz sonra tekrar deneyin." };
-    }
+    // "Parola hatalı" yalnızca Supabase gerçekten yanlış kimlik bilgisi dediğinde gösterilir;
+    // ağ, yapılandırma (ör. geçersiz API anahtarı) ve hız sınırı hataları ayrı bildirilir.
+    if (error.code === "invalid_credentials") return { error: "E-posta veya parola hatalı." };
     if (error.status === 429) return { error: "Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar deneyin." };
-    return { error: "E-posta veya parola hatalı." };
+    logError("login_failed", error, { status: error.status ?? null });
+    return { error: "Giriş şu anda yapılamıyor. Lütfen biraz sonra tekrar deneyin." };
   }
   track("login_succeeded");
 
