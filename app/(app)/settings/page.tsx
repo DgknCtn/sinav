@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { FileJsonIcon } from "lucide-react";
+import { FileJsonIcon, LogOutIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { ReportDownload } from "@/components/report/report-download";
 import { DeleteAllDataForm, ProfileForm } from "@/components/settings/settings-forms";
+import { signOutEverywhere } from "@/lib/auth/actions";
 import { requireProfile } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Ayarlar" };
@@ -72,9 +73,19 @@ export default async function SettingsPage() {
               <li>Bir sınavı silerken ilişkili PDF&apos;in de silinip silinmeyeceğini seçebilirsiniz.</li>
               <li>Uygulama kayıtlarında PDF metni, parola veya öğrenci adı tutulmaz.</li>
             </ul>
-            <a href="/api/export" className={buttonVariants({ variant: "outline" })}>
-              <FileJsonIcon aria-hidden /> Tüm verilerimi indir (JSON)
-            </a>
+            <div className="flex flex-wrap gap-2">
+              <a href="/api/export" className={buttonVariants({ variant: "outline" })}>
+                <FileJsonIcon aria-hidden /> Tüm verilerimi indir (JSON)
+              </a>
+              <form action={signOutEverywhere}>
+                <button type="submit" className={buttonVariants({ variant: "outline" })}>
+                  <LogOutIcon aria-hidden /> Tüm cihazlardan çıkış yap
+                </button>
+              </form>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Telefon kaybolursa ya da hesap başka bir cihazda açık kaldıysa bu düğme tüm oturumları kapatır.
+            </p>
           </CardContent>
         </Card>
 
