@@ -2,61 +2,58 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CheckCircle2Icon, FileUpIcon, LineChartIcon, ListChecksIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { NetTrendChart } from "@/components/charts/net-trend-chart";
-import { FilterBar } from "@/components/app/filter-bar";
-import { StatCard } from "@/components/app/stat-card";
+import { LazyNetTrendChart } from "@/components/charts/lazy";
 import { SourceBadge } from "@/components/app/source-badge";
-import { Delta } from "@/components/common/status-text";
-import { DashboardHero } from "@/components/dashboard/hero";
 import { InsightList } from "@/components/dashboard/insight-list";
-import { parseFilters } from "@/lib/analytics/filters";
-import { computeInsights } from "@/lib/analytics/insights";
-import {
-  applyFilters,
-  percentile,
-  previousComparable,
-  RECENT_WINDOW,
-  strengths,
-  subjectResult,
-  trendSeries,
-  typeOverview,
-  type ExamWithSubjects,
-} from "@/lib/analytics/series";
+import { FamilySummary } from "@/components/dashboard/family-summary";
+import { parseRange, RangeSelector, type Range } from "@/components/dashboard/range-selector";
+import { goalProgress } from "@/lib/analytics/goals";
+import { computeInsights, summarySentence } from "@/lib/analytics/insights";
+import { momentum, type Momentum } from "@/lib/analytics/momentum";
+import { byDateAsc, RECENT_WINDOW, trendSeries, typeOverview, type ExamWithSubjects } from "@/lib/analytics/series";
 import { requireProfile } from "@/lib/auth/session";
 import { loadExamsWithSubjects } from "@/lib/data/exams";
-import { formatDate, formatInt, formatNet } from "@/lib/domain/numbers";
-import { SUBJECT_BY_CODE, subjectName, subjectsFor, topLevelSubjects, type ExamType } from "@/lib/domain/subjects";
-import { daysBetween, resolveYksDate, weekStart } from "@/lib/domain/yks-calendar";
+import type { GoalRow } from "@/lib/data/types";
+import { formatDate, formatNet } from "@/lib/domain/numbers";
+import { SUBJECT_BY_CODE, subjectName } from "@/lib/domain/subjects";
+import { addDays, daysBetween, resolveYksDate, weekStart } from "@/lib/domain/yks-calendar";
 import { todayInIstanbul } from "@/lib/parser/validate";
 import { listWeekTasks } from "@/lib/plan/service";
 import { listSubjectTargets } from "@/lib/targets/service";
 import { track } from "@/lib/telemetry";
 import { listRecommendations } from "@/lib/topics/service";
 
-export const metadata: Metadata = { title: "Genel Bakış" };
+export const metadata: Metadata = { title: "Özet" };
 
-const SLOT_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
+/** Grafik aralığı: son N deneme ya da son 3 ay (tür bazında). */
+function inRange(exams: ExamWithSubjects[], range: Range, today: string) {
+  if (range === "tum") return exams;
+  if (range === "3a") return exams.filter((e) => e.exam_date >= addDays(today, -92));
+  const keep = new Set<string>();
+  for (const t of ["TYT", "AYT"] as const) {
+    exams.filter((e) => e.exam_type === t).sort(byDateAsc).slice(-5).forEach((e) => keep.add(e.id));
+  }
+  return exams.filter((e) => keep.has(e.id));
+}
 
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const sp = await searchParams;
   const { supabase, profile } = await requireProfile();
-  const filters = parseFilters(sp);
   const ctx = { supabase, profileId: profile.id };
   const today = todayInIstanbul();
-  const [all, recs, targets, tasks, { data: goal }] = await Promise.all([
+  const range = parseRange(sp.aralik);
+  const [all, recs, targets, tasks, { data: goals }] = await Promise.all([
     loadExamsWithSubjects(supabase, profile.id),
     listRecommendations(ctx),
     listSubjectTargets(ctx),
     listWeekTasks(ctx, weekStart(today)),
     supabase
       .from("target_goals")
-      .select("university_name, program_name, target_rank, score_type")
+      .select("*")
       .eq("student_profile_id", profile.id)
       .eq("is_active", true)
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
+      .limit(1),
   ]);
   track("analytics_dashboard_viewed", { exams: all.length });
 
@@ -67,228 +64,143 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
     return <Welcome name={profile.display_name} yks={yks} />;
   }
 
-  const exams = applyFilters(all, filters);
-  const types: ExamType[] = filters.type ? [filters.type] : (["TYT", "AYT"] as const).filter((t) => exams.some((e) => e.exam_type === t));
-  const overviews = types.map((t) => typeOverview(exams, t));
-  const latestOverall = [...all].sort((a, b) => b.exam_date.localeCompare(a.exam_date) || b.created_at.localeCompare(a.created_at))[0];
-  const latestPrev = previousComparable(all, latestOverall);
+  // Aile görünümünde önce TYT (herkesin girdiği sınav), sonra AYT
+  const momenta = (["TYT", "AYT"] as const).map((t) => momentum(all, t)).filter((m): m is Momentum => m != null);
+  const insights = (["TYT", "AYT"] as const).flatMap((t) =>
+    computeInsights(all, t, { today, targets: targets.filter((x) => SUBJECT_BY_CODE.get(x.subject_code)?.examType === t) }),
+  );
+  const goal = ((goals ?? []) as GoalRow[])[0];
+  const progress = goal ? goalProgress(goal, all) : null;
   const pending = recs.filter((r) => r.status === "pending");
-  const top = pending[0];
-  const insights = types
-    .flatMap((t) => computeInsights(all, t, { today, targets: targets.filter((x) => SUBJECT_BY_CODE.get(x.subject_code)?.examType === t) }))
-    .slice(0, 4);
-  const recentlyAdded = [...all].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5);
+  const charted = inRange(all, range, today);
+  const recentlyAdded = [...all].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
 
   return (
-    <div className="space-y-6">
-      <h1 className="sr-only">Genel Bakış</h1>
-      <DashboardHero
-        name={profile.display_name}
-        yks={yks}
-        latest={{
-          id: latestOverall.id,
-          name: latestOverall.exam_name,
-          type: latestOverall.exam_type,
-          date: latestOverall.exam_date,
-          net: latestOverall.total_net,
-          delta: latestPrev && latestOverall.total_net != null && latestPrev.total_net != null ? latestOverall.total_net - latestPrev.total_net : null,
-        }}
-        focus={top ? { topic: top.topics?.name ?? "Konu", subject: subjectName(top.subject_code), reason: top.reason } : null}
-        plan={{ done: tasks.filter((t) => t.status === "done").length, total: tasks.length }}
-      />
-
+    <div className="space-y-8">
       {sp.welcome ? (
-        <p role="status" className="rounded-xl border border-success/30 bg-success-soft px-4 py-3 text-sm">
-          Profilin hazır. Grafikler ve öneriler, eklediğin her denemeyle güncellenir.
+        <p role="status" className="rounded-lg border border-success/30 bg-success-soft px-4 py-3 text-sm">
+          Profil hazır. Eklediğin her denemeyle bu sayfa güncellenir.
         </p>
       ) : null}
 
-      <FilterBar action="/" filters={filters} />
+      <FamilySummary
+        name={profile.display_name}
+        yks={yks}
+        momenta={momenta}
+        sentence={summarySentence(insights)}
+        goal={
+          goal
+            ? {
+                label: `Hedef: ${goal.university_name}`,
+                distance: progress?.distance != null && progress.distance > 0 ? progress.distance : null,
+                reached: progress?.distance != null && progress.distance <= 0,
+              }
+            : null
+        }
+        plan={{ done: tasks.filter((t) => t.status === "done").length, total: tasks.length }}
+      />
 
-      {exams.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Seçilen filtrelere uyan sınav yok.</p>
-      ) : (
-        <>
-          {overviews.map((o) => (
-            <section key={o.type} aria-label={`${o.type} göstergeleri`} className="space-y-3">
-              <h2 className="type-section-title">{o.type}</h2>
-              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <StatCard
-                  label="Son net"
-                  value={formatNet(o.latest?.total_net)}
-                  sub={o.latest ? formatDate(o.latest.exam_date) : "—"}
-                  footer={o.previous ? <Delta value={o.deltaFromPrevious} /> : <span className="text-muted-foreground">İlk deneme</span>}
-                />
-                <StatCard label={`Son ${RECENT_WINDOW} ortalaması`} value={formatNet(o.recentAverage)} sub="Tipik performansın" />
-                <StatCard label="En yüksek" value={formatNet(o.best?.total_net)} sub={o.best ? o.best.exam_name : undefined} />
-                <StatCard
-                  label="Son genel sıralama"
-                  value={formatInt(o.latestRanked?.rank_general)}
-                  sub={
-                    o.latestRanked
-                      ? `ilk %${formatNet(percentile(o.latestRanked.rank_general, o.latestRanked.participants_general))}`
-                      : "Sıralama verisi yok"
-                  }
-                />
-              </div>
-            </section>
-          ))}
-
-          {insights.length ? (
-            <section aria-labelledby="insights-title" className="space-y-3">
-              <h2 id="insights-title" className="type-section-title">
-                Öne çıkanlar
-              </h2>
-              <InsightList insights={insights} />
-            </section>
-          ) : null}
-
-          {types.map((t) => {
-            const data = trendSeries(exams, t);
+      <section aria-labelledby="egilim" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="egilim" className="type-section-title text-lg">
+            Net eğilimi
+          </h2>
+          <RangeSelector value={range} basePath="/" />
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          {momenta.map(({ type }) => {
+            const data = trendSeries(charted, type);
+            const o = typeOverview(all, type);
             if (data.length === 0) return null;
-            const tops = topLevelSubjects(t);
             return (
-              <section key={t} aria-label={`${t} eğilimi`} className="grid gap-6 xl:grid-cols-2">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t} toplam net</CardTitle>
-                    <CardDescription>Bir sınavı açmak için noktaya tıklayın.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <NetTrendChart data={data} series={[{ key: "total", label: `${t} toplam net`, color: SLOT_COLORS[0] }]} caption={`${t} toplam net eğilimi`} />
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t} test netleri</CardTitle>
-                    <CardDescription>Testlerin soru sayıları farklıdır; eğilimi kendi içinde yorumlayın.</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <NetTrendChart
-                      data={data}
-                      // Renk teste bağlıdır (sıra değil); hiç girilmemiş testler lejantta yer almaz
-                      series={tops
-                        .map((s, j) => ({ key: s.code, label: s.name, color: SLOT_COLORS[j] }))
-                        .filter((s) => data.some((d) => d[s.key] != null))}
-                      caption={`${t} test bazında net eğilimi`}
-                    />
-                  </CardContent>
-                </Card>
-              </section>
+              <figure key={type} className="space-y-3 rounded-[10px] border bg-card p-4">
+                <figcaption className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-bold">{type}</span>
+                  <span className="text-xs text-muted-foreground">
+                    En yüksek {formatNet(o.best?.total_net)} · son {RECENT_WINDOW} ortalaması {formatNet(o.recentAverage)}
+                  </span>
+                </figcaption>
+                <LazyNetTrendChart
+                  data={data}
+                  series={[{ key: "total", label: `${type} toplam net`, color: "var(--chart-ink)" }]}
+                  caption={`${type} toplam net eğilimi`}
+                />
+              </figure>
             );
           })}
+        </div>
+        <Link href="/analiz/dersler" className="inline-block text-sm underline-offset-4 hover:underline">
+          Ders ders eğilimler
+        </Link>
+      </section>
 
-          <section className="grid gap-6 lg:grid-cols-2">
-            <LatestExamCard exam={latestOverall} all={all} />
-            <Card>
-              <CardHeader>
-                <CardTitle>Güçlü ve gelişmeli dersler</CardTitle>
-                <CardDescription>Son {RECENT_WINDOW} denemede net / soru oranı.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5 text-sm">
-                {types.map((t) => {
-                  const s = strengths(exams, t);
-                  if (!s.strong.length) return null;
-                  return (
-                    <div key={t} className="space-y-3">
-                      <p className="font-medium">{t}</p>
-                      <RatioList title="Güçlü" items={s.strong} tone="success" />
-                      <RatioList title="Gelişmeli" items={s.weak} tone="warning" />
-                    </div>
-                  );
-                })}
-                <Link href="/subjects" className="inline-block text-sm underline-offset-4 hover:underline">
-                  Ders analizine git →
-                </Link>
-              </CardContent>
-            </Card>
-          </section>
+      {insights.length ? (
+        <section aria-labelledby="one-cikanlar" className="space-y-3">
+          <h2 id="one-cikanlar" className="type-section-title text-lg">
+            Öne çıkanlar
+          </h2>
+          <InsightList insights={insights.slice(0, 4)} />
+        </section>
+      ) : null}
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>Öncelikli konular</CardTitle>
-                <CardDescription>{pending.length ? `${pending.length} bekleyen öneri` : "Bekleyen öneri yok"}</CardDescription>
-              </CardHeader>
-              <CardContent className="text-sm">
-                {pending.length ? (
-                  <ol className="space-y-3">
-                    {pending.slice(0, 5).map((r, i) => (
-                      <li key={r.id} className="flex gap-3">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">{i + 1}</span>
-                        <span className="min-w-0">
-                          <span className="block font-medium">
-                            {r.topics?.name ?? "Konu"} <span className="font-normal text-muted-foreground">· {subjectName(r.subject_code)}</span>
-                          </span>
-                          <span className="block text-xs text-muted-foreground">{r.reason}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p className="text-muted-foreground">Öneriler için konu bazlı sonuç içeren en az birkaç deneme gerekir.</p>
-                )}
-                <Link href="/topics" className="mt-4 inline-block underline-offset-4 hover:underline">
-                  Tüm konular →
-                </Link>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Son eklenen sınavlar</CardTitle>
-                {goal ? (
-                  <CardDescription>
-                    Hedef: {goal.university_name} · {goal.program_name}
-                    {goal.target_rank ? ` (${formatInt(goal.target_rank)}. sıra)` : ""} ·{" "}
-                    <Link href="/goals" className="underline underline-offset-4">
-                      hedefler
-                    </Link>
-                  </CardDescription>
-                ) : (
-                  <CardDescription>
-                    <Link href="/goals" className="underline underline-offset-4">
-                      Hedef ekle
-                    </Link>
-                  </CardDescription>
-                )}
-              </CardHeader>
-              <CardContent>
-                <ul className="divide-y text-sm">
-                  {recentlyAdded.map((e) => (
-                    <li key={e.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <Link href={`/exams/${e.id}`} className="min-w-0 truncate font-medium underline-offset-4 hover:underline">
-                        {e.exam_name}
-                      </Link>
-                      <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                        {formatDate(e.exam_date)} · {formatNet(e.total_net)} <SourceBadge kind={e.source_kind} />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
+      <div className="grid gap-8 lg:grid-cols-2">
+        <section aria-labelledby="oncelikli" className="space-y-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="oncelikli" className="type-section-title text-lg">
+              Bu hafta çalışılacaklar
+            </h2>
+            <Link href="/analiz/konular" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+              Tüm konular
+            </Link>
           </div>
-        </>
-      )}
-    </div>
-  );
-}
+          {pending.length ? (
+            <ol className="divide-y rounded-[10px] border bg-card">
+              {pending.slice(0, 3).map((r, i) => (
+                <li key={r.id} className="flex items-center gap-3 px-4 py-3">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-form font-mono text-sm font-bold tabular-nums">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-medium">{r.topics?.name ?? "Konu"}</span>
+                    <span className="block text-xs text-muted-foreground">{subjectName(r.subject_code)}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm text-muted-foreground">Konu bazlı sonuç içeren denemeler eklendikçe burada çalışılacak konular çıkar.</p>
+          )}
+        </section>
 
-function RatioList({ title, items, tone }: { title: string; items: { code: string; name: string; ratio: number }[]; tone: "success" | "warning" }) {
-  return (
-    <div>
-      <p className="mb-1.5 text-xs text-muted-foreground">{title}</p>
-      <ul className="space-y-1.5">
-        {items.map((x) => (
-          <li key={x.code} className="grid grid-cols-[7rem_minmax(0,1fr)_2.75rem] items-center gap-2">
-            <span className="truncate">{x.name}</span>
-            <span className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-              <span className={tone === "success" ? "block h-full rounded-full bg-success" : "block h-full rounded-full bg-warning"} style={{ width: `${Math.max(0, Math.min(100, x.ratio))}%` }} />
-            </span>
-            <span className="text-right text-xs tabular-nums">%{Math.round(x.ratio)}</span>
-          </li>
-        ))}
-      </ul>
+        <section aria-labelledby="son-eklenen" className="space-y-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="son-eklenen" className="type-section-title text-lg">
+              Son eklenenler
+            </h2>
+            <Link href="/exams" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+              Tüm sınavlar
+            </Link>
+          </div>
+          <ul className="divide-y rounded-[10px] border bg-card">
+            {recentlyAdded.map((e) => (
+              <li key={e.id}>
+                <Link href={`/exams/${e.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/50">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{e.exam_name}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {e.exam_type}, {formatDate(e.exam_date)}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="font-mono font-bold tabular-nums">{formatNet(e.total_net)}</span>
+                    {e.source_kind === "history_table" ? <SourceBadge kind={e.source_kind} /> : null}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
     </div>
   );
 }
@@ -327,7 +239,7 @@ function Welcome({ name, yks }: { name: string; yks: { days: number; date: strin
           <Link href="/import" className={buttonVariants({ size: "lg" })}>
             <FileUpIcon aria-hidden /> İlk denemeyi ekle
           </Link>
-          <Link href="/goals" className={buttonVariants({ size: "lg", variant: "outline" })}>
+          <Link href="/analiz/hedefler" className={buttonVariants({ size: "lg", variant: "outline" })}>
             <ListChecksIcon aria-hidden /> Önce hedef belirle
           </Link>
         </div>
@@ -336,56 +248,3 @@ function Welcome({ name, yks }: { name: string; yks: { days: number; date: strin
   );
 }
 
-function LatestExamCard({ exam, all }: { exam: ExamWithSubjects; all: ExamWithSubjects[] }) {
-  const prev = previousComparable(all, exam);
-  // Girilmemiş testler (ör. SAY öğrencisinin sözel testleri) gösterilmez
-  const tops = subjectsFor(exam.exam_type).filter((s) => s.parent === null && subjectResult(exam, s.code)?.net != null);
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Son sınav özeti</CardTitle>
-        <CardDescription>
-          <Link href={`/exams/${exam.id}`} className="underline-offset-4 hover:underline">
-            {exam.exam_name}
-          </Link>{" "}
-          · {exam.exam_type} · {formatDate(exam.exam_date)}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <table className="w-full text-sm">
-          <caption className="sr-only">Son sınavın test netleri ve önceki sınava göre değişim</caption>
-          <thead>
-            <tr className="text-left text-xs text-muted-foreground">
-              <th scope="col" className="pb-1 font-medium">Test</th>
-              <th scope="col" className="pb-1 text-right font-medium">Net</th>
-              <th scope="col" className="pb-1 text-right font-medium">Değişim</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tops.map((s) => {
-              const cur = subjectResult(exam, s.code)?.net ?? null;
-              const before = prev ? (subjectResult(prev, s.code)?.net ?? null) : null;
-              return (
-                <tr key={s.code} className="border-t">
-                  <th scope="row" className="py-1 text-left font-normal">{s.name}</th>
-                  <td className="py-1 text-right tabular-nums">{formatNet(cur)}</td>
-                  <td className="py-1 text-right">
-                    <Delta value={cur != null && before != null ? cur - before : null} />
-                  </td>
-                </tr>
-              );
-            })}
-            <tr className="border-t font-semibold">
-              <th scope="row" className="py-1 text-left">Toplam</th>
-              <td className="py-1 text-right tabular-nums">{formatNet(exam.total_net)}</td>
-              <td className="py-1 text-right">
-                <Delta value={prev && exam.total_net != null && prev.total_net != null ? exam.total_net - prev.total_net : null} />
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        {!prev ? <p className="mt-2 text-xs text-muted-foreground">Karşılaştırılabilir önceki sınav yok.</p> : null}
-      </CardContent>
-    </Card>
-  );
-}

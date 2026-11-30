@@ -3,9 +3,9 @@ import Link from "next/link";
 import { AlertTriangleIcon, InfoIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { LazyDeltaBarChart } from "@/components/charts/lazy";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
-import { DeltaBarChart } from "@/components/charts/delta-bar-chart";
 import { PageHeader } from "@/components/app/page-header";
 import { Delta } from "@/components/common/status-text";
 import { byDateAsc, compareExams } from "@/lib/analytics/series";
@@ -139,7 +139,7 @@ export default async function ComparePage({ searchParams }: PageProps<"/exams/co
                 <CardDescription>Mavi artış, turuncu düşüş; değerler çubukların yanında yazılıdır.</CardDescription>
               </CardHeader>
               <CardContent>
-                <DeltaBarChart
+                <LazyDeltaBarChart
                   caption="Test bazında net farkı"
                   data={result.rows.filter((r) => r.isGroup && r.delta != null).map((r) => ({ name: r.name, delta: r.delta! }))}
                 />

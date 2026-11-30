@@ -1,26 +1,38 @@
 import {
   BookOpenIcon,
   CalendarCheckIcon,
-  FileUpIcon,
-  LayoutDashboardIcon,
+  ChartNoAxesColumnIcon,
+  FileDownIcon,
+  HouseIcon,
   ListChecksIcon,
   ListIcon,
+  PlusIcon,
   SettingsIcon,
   TargetIcon,
 } from "lucide-react";
 
-export const NAV_ITEMS = [
-  { href: "/", label: "Genel Bakış", short: "Özet", icon: LayoutDashboardIcon, mobile: "bar" },
-  { href: "/exams", label: "Sınavlarım", short: "Sınavlar", icon: ListIcon, mobile: "bar" },
-  { href: "/import", label: "Yeni Sınav Ekle", short: "Ekle", icon: FileUpIcon, mobile: "action" },
-  { href: "/plan", label: "Haftalık Plan", short: "Plan", icon: CalendarCheckIcon, mobile: "bar" },
-  { href: "/topics", label: "Konular", short: "Konular", icon: ListChecksIcon, mobile: "more" },
-  { href: "/subjects", label: "Ders Analizi", short: "Dersler", icon: BookOpenIcon, mobile: "more" },
-  { href: "/goals", label: "Hedefler", short: "Hedefler", icon: TargetIcon, mobile: "more" },
-  { href: "/settings", label: "Ayarlar", short: "Ayarlar", icon: SettingsIcon, mobile: "more" },
+/** Ana sekmeler: telefonda alt menü, masaüstünde üst menü. "Ekle" ortadaki belirgin eylemdir. */
+export const PRIMARY_NAV = [
+  { href: "/", label: "Özet", icon: HouseIcon },
+  { href: "/exams", label: "Sınavlar", icon: ListIcon },
+  { href: "/import", label: "Sınav ekle", icon: PlusIcon, action: true },
+  { href: "/plan", label: "Plan", icon: CalendarCheckIcon },
 ] as const;
 
-export type NavItem = (typeof NAV_ITEMS)[number];
+/** Analiz bölümünün sekmeleri (konular, dersler, hedefler tek yerde). */
+export const ANALYSIS_NAV = [
+  { href: "/analiz/konular", label: "Konular", icon: ListChecksIcon },
+  { href: "/analiz/dersler", label: "Dersler", icon: BookOpenIcon },
+  { href: "/analiz/hedefler", label: "Hedefler", icon: TargetIcon },
+] as const;
+
+/** "Daha fazla" panelindeki diğer bağlantılar. */
+export const MORE_NAV = [
+  { href: "/api/reports?days=30", label: "Veli raporu (PDF)", icon: FileDownIcon, download: true },
+  { href: "/settings", label: "Ayarlar", icon: SettingsIcon },
+] as const;
+
+export const ANALYSIS_ICON = ChartNoAxesColumnIcon;
 
 export function isActive(pathname: string | null, href: string) {
   if (pathname == null) return false;

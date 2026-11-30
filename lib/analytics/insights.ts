@@ -11,6 +11,8 @@ export type Insight = {
   id: string;
   tone: "positive" | "warning" | "info";
   title: string;
+  /** Özet cümlesinde kullanılan kısa ifade (küçük harfle başlar) */
+  short: string;
   detail: string;
   href?: string;
 };
@@ -60,6 +62,7 @@ export function computeInsights(
       id: `${type}-record`,
       tone: "positive",
       title: `${type} rekoru: ${latest.total_net!.toLocaleString("tr-TR")} net`,
+      short: `${type} rekoru kırıldı`,
       detail: `${latest.exam_name} şimdiye kadarki en yüksek ${type} netin; önceki en iyi ${prevBest.toLocaleString("tr-TR")}.`,
       href: `/exams/${latest.id}`,
     });
@@ -68,15 +71,16 @@ export function computeInsights(
   // 2) Toplam nette seri
   if (rising(nets)) {
     const gain = round2(nets.at(-1)! - nets.at(-STREAK)!);
-    out.push({ id: `${type}-rising`, tone: "positive", title: `${type} netin ${STREAK} denemedir yükseliyor`, detail: `Son ${STREAK} denemede toplam +${gain.toLocaleString("tr-TR")} net.` });
+    out.push({ id: `${type}-rising`, tone: "positive", title: `${type} netin ${STREAK} denemedir yükseliyor`, short: `${type} neti ${STREAK} denemedir yükseliyor`, detail: `Son ${STREAK} denemede toplam +${gain.toLocaleString("tr-TR")} net.` });
   } else if (falling(nets)) {
     const loss = round2(nets.at(-STREAK)! - nets.at(-1)!);
     out.push({
       id: `${type}-falling`,
       tone: "warning",
       title: `${type} netin ${STREAK} denemedir düşüyor`,
+      short: `${type} neti ${STREAK} denemedir düşüyor`,
       detail: `Son ${STREAK} denemede toplam −${loss.toLocaleString("tr-TR")} net. Hangi testte düştüğüne Ders Analizi'nden bakabilirsin.`,
-      href: `/subjects?type=${type}`,
+      href: `/analiz/dersler?type=${type}`,
     });
   }
 
@@ -84,9 +88,9 @@ export function computeInsights(
   for (const s of topLevelSubjects(type)) {
     const series = exams.map((e) => subjectResult(e, s.code)?.net).filter((v): v is number => v != null);
     if (rising(series)) {
-      out.push({ id: `${s.code}-rising`, tone: "positive", title: `${type} ${s.name} istikrarlı yükseliyor`, detail: `${s.name} neti son ${STREAK} denemedir artıyor (${series.slice(-STREAK).map((v) => v.toLocaleString("tr-TR")).join(" → ")}).` });
+      out.push({ id: `${s.code}-rising`, tone: "positive", title: `${type} ${s.name} istikrarlı yükseliyor`, short: `${s.name} ${STREAK} denemedir yükseliyor`, detail: `${s.name} neti son ${STREAK} denemedir artıyor (${series.slice(-STREAK).map((v) => v.toLocaleString("tr-TR")).join(" → ")}).` });
     } else if (falling(series)) {
-      out.push({ id: `${s.code}-falling`, tone: "warning", title: `${type} ${s.name} netinde düşüş`, detail: `${s.name} neti son ${STREAK} denemedir azalıyor (${series.slice(-STREAK).map((v) => v.toLocaleString("tr-TR")).join(" → ")}).`, href: `/topics?type=${type}` });
+      out.push({ id: `${s.code}-falling`, tone: "warning", title: `${type} ${s.name} netinde düşüş`, short: `${s.name} netinde düşüş var`, detail: `${s.name} neti son ${STREAK} denemedir azalıyor (${series.slice(-STREAK).map((v) => v.toLocaleString("tr-TR")).join(" → ")}).`, href: `/analiz/konular?type=${type}` });
     }
   }
 
@@ -101,6 +105,7 @@ export function computeInsights(
         id: `${type}-blanks`,
         tone: "warning",
         title: "Boş bıraktığın soru sayısı artıyor",
+        short: `${type}'de boş bırakılan soru sayısı arttı`,
         detail: `Son iki denemede ortalama ${round2(recent).toLocaleString("tr-TR")} boş (öncesinde ${round2(before).toLocaleString("tr-TR")}). Süre yönetimi veya soru seçimi sorun olabilir.`,
       });
     }
@@ -114,6 +119,7 @@ export function computeInsights(
         id: `${type}-wrong-ratio`,
         tone: "info",
         title: "Yanlışlar netini aşındırıyor",
+        short: "yanlışlar neti aşındırıyor",
         detail: `Son denemede cevapladığın soruların %${Math.round(ratio * 100)}'i yanlış; ${latest.incorrect_count} yanlış ${round2(latest.incorrect_count / 4).toLocaleString("tr-TR")} doğruyu götürdü. Emin olmadığın sorularda eleme yapmadan işaretlememeyi dene.`,
       });
     }
@@ -126,7 +132,7 @@ export function computeInsights(
     if (current == null || !t.due_date || !opts.today) continue;
     const name = subjectName(t.subject_code);
     if (current >= t.target_net) {
-      out.push({ id: `target-${t.subject_code}`, tone: "positive", title: `${name} hedefine ulaştın`, detail: `Son denemede ${current.toLocaleString("tr-TR")} net; hedef ${t.target_net.toLocaleString("tr-TR")}.`, href: "/goals" });
+      out.push({ id: `target-${t.subject_code}`, tone: "positive", title: `${name} hedefine ulaştın`, short: `${name} hedefine ulaşıldı`, detail: `Son denemede ${current.toLocaleString("tr-TR")} net; hedef ${t.target_net.toLocaleString("tr-TR")}.`, href: "/analiz/hedefler" });
       continue;
     }
     const weeks = daysBetween(opts.today, t.due_date) / 7;
@@ -139,12 +145,26 @@ export function computeInsights(
       id: `target-${t.subject_code}`,
       tone: onTrack ? "positive" : "warning",
       title: onTrack ? `${name} hedefi için doğru yoldasın` : `${name} hedefi için hız gerekiyor`,
+      short: onTrack ? `${name} hedefi yolunda` : `${name} hedefi için hız gerekiyor`,
       detail: `Hedefe ${(t.target_net - current).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} net var; haftada ~${round2(needed).toLocaleString("tr-TR")} net artış gerekiyor${trend != null ? `, son eğilimin deneme başına ${trend >= 0 ? "+" : ""}${round2(trend).toLocaleString("tr-TR")}` : ""}.`,
-      href: "/goals",
+      href: "/analiz/hedefler",
     });
   }
 
   // Önce uyarılar, sonra olumlular, sonra bilgiler
   const order = { warning: 0, positive: 1, info: 2 } as const;
   return out.sort((a, b) => order[a.tone] - order[b.tone]);
+}
+
+/**
+ * Ana ekrandaki tek cümle: en önemli olumlu gelişme ve en önemli uyarı (varsa).
+ * Örn. "Matematik 3 denemedir yükseliyor; TYT'de boş bırakılan soru sayısı arttı."
+ */
+export function summarySentence(insights: Insight[]): string | null {
+  const positive = insights.find((i) => i.tone === "positive");
+  const warning = insights.find((i) => i.tone === "warning");
+  const parts = [positive, warning].filter((i): i is Insight => Boolean(i)).map((i) => i.short);
+  if (!parts.length) return null;
+  const text = parts.join("; ");
+  return text.charAt(0).toLocaleUpperCase("tr") + text.slice(1) + ".";
 }

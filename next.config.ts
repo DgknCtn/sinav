@@ -40,6 +40,14 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["unpdf", "@react-pdf/renderer"],
   // Rapor yazı tipleri çalışma anında diskten okunur; sunucusuz pakete dahil edilmeli
   outputFileTracingIncludes: { "/api/reports": ["./lib/report/fonts/*.ttf"] },
+  // Analiz bölümü birleştirildi; eski yer imleri ve bağlantılar çalışmaya devam eder
+  async redirects() {
+    return [
+      { source: "/topics", destination: "/analiz/konular", permanent: false },
+      { source: "/subjects", destination: "/analiz/dersler", permanent: false },
+      { source: "/goals", destination: "/analiz/hedefler", permanent: false },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

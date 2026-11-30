@@ -29,6 +29,11 @@ export async function ensureProfile(page: Page, name = "E2E Öğrenci") {
 
 /** Sayfa yatay olarak taşmıyor (yalnızca tablo kutuları kendi içinde kayabilir). */
 export async function expectNoHorizontalOverflow(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  // Mobil tarayıcı taşan sayfada düzen genişliğini (innerWidth) de büyütür; gerçek ekranla karşılaştırılır
+  const screenWidth = page.viewportSize()!.width;
+  const overflow = await page.evaluate(
+    (w) => Math.max(document.documentElement.scrollWidth, window.innerWidth) - w,
+    screenWidth,
+  );
   expect(overflow, `${page.url()} yatay taşıyor`).toBeLessThanOrEqual(0);
 }

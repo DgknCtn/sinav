@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpenIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { LazyNetTrendChart, LazyDybBarChart } from "@/components/charts/lazy";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { DybBarChart } from "@/components/charts/dyb-bar-chart";
-import { NetTrendChart } from "@/components/charts/net-trend-chart";
 import { EmptyState } from "@/components/app/empty-state";
 import { FilterBar } from "@/components/app/filter-bar";
 import { PageHeader } from "@/components/app/page-header";
@@ -19,7 +18,7 @@ import { childrenOf, subjectName, type ExamType } from "@/lib/domain/subjects";
 
 export const metadata: Metadata = { title: "Ders Analizi" };
 
-export default async function SubjectsPage({ searchParams }: PageProps<"/subjects">) {
+export default async function SubjectsPage({ searchParams }: PageProps<"/analiz/dersler">) {
   const filters = parseFilters(await searchParams);
   const { supabase, profile } = await requireProfile();
   const all = await loadExamsWithSubjects(supabase, profile.id);
@@ -49,7 +48,7 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/subject
         title="Ders Analizi"
         description="Bir dersteki net artışı, o dersin her konusunda başarı arttığı anlamına gelmez; konu düzeyi için Konular sayfasına bakın."
       />
-      <FilterBar action="/subjects" filters={{ ...filters, type }} allowAllTypes={false} />
+      <FilterBar action="/analiz/dersler" filters={{ ...filters, type }} allowAllTypes={false} />
 
       <Card className="mb-6">
         <CardHeader>
@@ -122,13 +121,13 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/subject
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <NetTrendChart
+              <LazyNetTrendChart
                 height={150}
                 caption={`${s.name} net eğilimi`}
                 series={[{ key: "net", label: `${s.name} neti`, color: "var(--chart-1)" }]}
                 data={s.points.filter((p) => p.net != null).map((p) => ({ examId: p.examId, date: p.date, name: p.name, partial: p.partial, net: p.net }))}
               />
-              <DybBarChart caption={`${s.name} doğru, yanlış, boş dağılımı`} data={s.points.map((p) => ({ date: p.date, name: p.name, correct: p.correct, incorrect: p.incorrect, blank: p.blank }))} />
+              <LazyDybBarChart caption={`${s.name} doğru, yanlış, boş dağılımı`} data={s.points.map((p) => ({ date: p.date, name: p.name, correct: p.correct, incorrect: p.incorrect, blank: p.blank }))} />
             </CardContent>
           </Card>
         ))}

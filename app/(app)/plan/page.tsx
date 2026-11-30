@@ -125,7 +125,7 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
             </CardHeader>
             <CardContent className="space-y-3">
               {isPast ? null : <FillFromRecommendations week={week} disabled={!pendingRecs} />}
-              <Link href="/topics" className="block text-sm text-muted-foreground underline-offset-4 hover:underline">
+              <Link href="/analiz/konular" className="block text-sm text-muted-foreground underline-offset-4 hover:underline">
                 Konu önerilerini incele →
               </Link>
             </CardContent>

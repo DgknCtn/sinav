@@ -98,3 +98,15 @@ describe("güçlü/gelişmeli dersler", () => {
     expect(strong).toEqual(["AYT_FIZ", "AYT_KIM"]);
   });
 });
+
+describe("özet cümlesi", () => {
+  it("olumlu gelişmeyi ve uyarıyı tek cümlede birleştirir", async () => {
+    const { summarySentence } = await import("@/lib/analytics/insights");
+    const s = summarySentence([
+      { id: "a", tone: "warning", title: "", detail: "", short: "fizik netinde düşüş var" },
+      { id: "b", tone: "positive", title: "", detail: "", short: "matematik 3 denemedir yükseliyor" },
+    ]);
+    expect(s).toBe("Matematik 3 denemedir yükseliyor; fizik netinde düşüş var.");
+    expect(summarySentence([])).toBeNull();
+  });
+});

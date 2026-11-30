@@ -100,3 +100,18 @@ export function resolveLigatures(text: string): string {
     .map((w) => resolveWord(w))
     .join("");
 }
+
+/**
+ * Türkçe tamlayan eki (ilgi hâli): "Ece" → "Ece'nin", "Ahmet" → "Ahmet'in",
+ * "Duru" → "Duru'nun", "Gül" → "Gül'ün". Son ünlüye göre büyük ünlü uyumu uygulanır.
+ */
+export function genitive(name: string): string {
+  const word = name.trim();
+  if (!word) return word;
+  const lower = word.toLocaleLowerCase("tr");
+  const vowels = [...lower].filter((c) => "aeıioöuü".includes(c));
+  const last = vowels.at(-1) ?? "e";
+  const suffixVowel = "aı".includes(last) ? "ı" : "ei".includes(last) ? "i" : "ou".includes(last) ? "u" : "ü";
+  const endsWithVowel = "aeıioöuü".includes(lower.at(-1)!);
+  return `${word}'${endsWithVowel ? "n" : ""}${suffixVowel}n`;
+}

@@ -26,3 +26,19 @@ describe("normalizasyon", () => {
     expect(normalizeName("  MİKROORİJİNAL  TYT-1… ")).toBe("mikroorijinal tyt 1");
   });
 });
+
+describe("tamlayan eki", () => {
+  it.each([
+    ["Ece", "Ece'nin"],
+    ["Ahmet", "Ahmet'in"],
+    ["Duru", "Duru'nun"],
+    ["Gül", "Gül'ün"],
+    ["Ayşe", "Ayşe'nin"],
+    ["Kaan", "Kaan'ın"],
+    ["Toprak", "Toprak'ın"],
+    ["Umut", "Umut'un"],
+  ])("%s → %s", async (name, expected) => {
+    const { genitive } = await import("@/lib/domain/text");
+    expect(genitive(name)).toBe(expected);
+  });
+});

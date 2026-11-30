@@ -21,7 +21,7 @@ import { listRecommendations, loadTopicFacts, loadTopics } from "@/lib/topics/se
 
 export const metadata: Metadata = { title: "Konular" };
 
-export default async function TopicsPage({ searchParams }: PageProps<"/topics">) {
+export default async function TopicsPage({ searchParams }: PageProps<"/analiz/konular">) {
   const sp = await searchParams;
   const filters = parseFilters(sp);
   const subject = typeof sp.subject === "string" && SUBJECT_BY_CODE.has(sp.subject) ? sp.subject : null;
@@ -85,7 +85,7 @@ export default async function TopicsPage({ searchParams }: PageProps<"/topics">)
     <>
       <PageHeader title="Konular" description="Soru bazlı sonuçlardan konu performansı ve öncelikli tekrar listesi." />
       <FilterBar
-        action="/topics"
+        action="/analiz/konular"
         filters={{ ...filters, type, subject }}
         allowAllTypes={false}
         subjectOptions={subjectOptions}

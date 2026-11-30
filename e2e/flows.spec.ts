@@ -76,7 +76,7 @@ test("öneriden haftalık plan ve görev tamamlama", async ({ page }) => {
     const res = await page.request.post("/api/exams", { data: { draft: tytDraft(`E2E Deneme ${i + 1}`, date), allowDuplicate: true } });
     expect(res.status(), await res.text()).toBe(201);
   }
-  await page.goto("/topics");
+  await page.goto("/analiz/konular");
   await expect(page.getByText("Oran Orantı").first()).toBeVisible();
 
   await page.goto("/plan");
@@ -107,7 +107,7 @@ test("veli raporu PDF olarak iner", async ({ page }) => {
 
 test("ana sayfalar taşmaz ve ciddi erişilebilirlik hatası içermez", async ({ page }, info) => {
   await ensureProfile(page);
-  for (const path of ["/", "/exams", "/topics", "/subjects", "/goals", "/plan", "/import", "/settings"]) {
+  for (const path of ["/", "/exams", "/analiz/konular", "/analiz/dersler", "/analiz/hedefler", "/plan", "/import", "/settings"]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await expectNoHorizontalOverflow(page);
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
@@ -116,16 +116,20 @@ test("ana sayfalar taşmaz ve ciddi erişilebilirlik hatası içermez", async ({
   }
 });
 
-test("mobilde alt menü, masaüstünde üst menü görünür", async ({ page, isMobile }) => {
+test("mobilde alt menü, masaüstünde üst menü; Analiz sekmeleri", async ({ page, isMobile }) => {
   await ensureProfile(page);
   await page.goto("/");
-  const tabBar = page.getByRole("navigation", { name: "Ana menü" }).filter({ has: page.getByRole("link", { name: "Yeni Sınav Ekle" }) });
   if (isMobile) {
-    await expect(page.getByRole("button", { name: "Diğer" })).toBeVisible();
-    await page.getByRole("button", { name: "Diğer" }).click();
-    await expect(page.getByRole("link", { name: "Ders Analizi" })).toBeVisible();
+    await page.getByRole("button", { name: "Daha fazla" }).click();
+    await page.getByRole("link", { name: "Dersler" }).click();
   } else {
-    await expect(tabBar.first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Diğer" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Daha fazla" })).toBeHidden();
+    await page.getByRole("navigation", { name: "Ana menü" }).getByRole("link", { name: "Analiz" }).click();
+    await page.getByRole("navigation", { name: "Analiz bölümleri" }).getByRole("link", { name: "Dersler" }).click();
   }
+  await expect(page).toHaveURL(/\/analiz\/dersler/);
+  await expect(page.getByRole("navigation", { name: "Analiz bölümleri" }).getByRole("link", { name: "Dersler" })).toHaveAttribute("aria-current", "page");
+  // Eski adresler yeni bölüme yönlendirilir
+  await page.goto("/topics");
+  await expect(page).toHaveURL(/\/analiz\/konular/);
 });
