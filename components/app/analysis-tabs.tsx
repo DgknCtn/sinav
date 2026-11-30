@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 import { ANALYSIS_NAV, isActive } from "./nav-items";
 
@@ -29,8 +29,13 @@ function Tabs({ pathname }: { pathname: string | null }) {
   );
 }
 
+const noop = () => () => {};
+
+/** Aktif sekme hidrasyondan sonra işaretlenir (bkz. app-nav: paylaşılan kabukta adres bilgisi yok). */
 function ActiveTabs() {
-  return <Tabs pathname={usePathname()} />;
+  const pathname = usePathname();
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  return <Tabs pathname={hydrated ? pathname : null} />;
 }
 
 /** Konular, Dersler ve Hedefler tek "Analiz" bölümünün sekmeleridir. */

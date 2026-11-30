@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useState, useSyncExternalStore } from "react";
 import { EllipsisIcon, LogOutIcon, PlusIcon } from "lucide-react";
 import { signOut } from "@/lib/auth/actions";
 import { cn } from "@/lib/utils";
@@ -19,8 +19,17 @@ function WithPathname({ children }: { children: (pathname: string | null) => Rea
   );
 }
 
+const noop = () => () => {};
+
+/**
+ * Aktif sekme yalnızca hidrasyondan sonra işaretlenir. Vercel'in sunduğu paylaşılan uygulama
+ * kabuğu (Partial Prefetching) adres bilgisini içermez; ilk çizimde işaretlemek sunucu HTML'iyle
+ * uyuşmazlık (React #418) üretiyordu.
+ */
 function PathnameReader({ children }: { children: (pathname: string | null) => React.ReactNode }) {
-  return children(usePathname());
+  const pathname = usePathname();
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  return children(hydrated ? pathname : null);
 }
 
 const inAnalysis = (pathname: string | null) => isActive(pathname, "/analiz");
