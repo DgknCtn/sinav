@@ -11,6 +11,8 @@ Faz 3'ün ilk kanalı **Web Push**. Ücretsizdir; üçüncü taraf hesap gerekti
 | Üst üste düşüş | Aynı türde üst üste 3 düşüş | Yumuşak dil: "bu çok olağan, konulara birlikte bakalım" |
 | Haftalık özet | Pazar 20.00 sonrası | "Bu hafta 2 deneme, TYT 70,00, plan 4/6." |
 | Plan hatırlatması | Perşembe 19.00 sonrası, planın yarısı bitmediyse | "6 görevden 2 tanesi tamamlandı…" |
+| Kurumdan yeni sonuç | Otomatik çekme yeni karne aldığında | "Yeni deneme sonucu geldi: kontrol edip kaydedin" |
+| Portala bağlanılamadı | Portal kimlik bilgisini reddettiğinde (her zaman açık) | "Otomatik çekme durduruldu; Ayarlar'dan güncelleyin" |
 
 Geçmiş tarihli bir deneme sonradan eklenirse yalnızca "Yeni sonuç" bildirimi gelir. Bu durumda karşılaştırma, rekor ya da düşüş üretilmez.
 

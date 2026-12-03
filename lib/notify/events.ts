@@ -6,6 +6,7 @@ export const NOTIFY_EVENTS = [
   { key: "record", label: "Rekor ya da hedefe ulaşma" },
   { key: "drop", label: "Üst üste düşüş (yumuşak hatırlatma)" },
   { key: "plan_behind", label: "Haftalık planın gerisinde kalma (Perşembe)" },
+  { key: "import_ready", label: "Kurum portalından yeni sonuç geldi (onay bekliyor)" },
 ] as const;
 
 export type NotifyEvent = (typeof NOTIFY_EVENTS)[number]["key"] | "sync_failed" | "test";
@@ -61,3 +62,22 @@ export function planBehindPayload(done: number, total: number): NotifyPayload {
 }
 
 export const TEST_PAYLOAD: NotifyPayload = { title: "Sınav Takip", body: "Bildirimler bu cihazda çalışıyor.", url: "/settings", tag: "test" };
+
+export function importReadyPayload(importIds: string[]): NotifyPayload {
+  const n = importIds.length;
+  return {
+    title: n === 1 ? "Yeni deneme sonucu geldi" : `${n} yeni deneme sonucu geldi`,
+    body: "Kurum portalından alındı. Değerleri kontrol edip kaydedin; onaylanmadan hiçbir şey kaydedilmez.",
+    url: n === 1 ? `/import/${importIds[0]}` : "/import",
+    tag: `import-${importIds[0]}`,
+  };
+}
+
+export function syncFailedPayload(): NotifyPayload {
+  return {
+    title: "Kurum portalına bağlanılamadı",
+    body: "Kullanıcı adı ya da parola kabul edilmedi. Otomatik çekme durduruldu; Ayarlar'dan bilgileri güncelleyin.",
+    url: "/settings",
+    tag: "sync-failed",
+  };
+}

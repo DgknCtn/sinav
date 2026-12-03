@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { withErrorHandling } from "@/lib/auth/api";
-import { notificationsReady, runScheduled } from "@/lib/notify";
+import { runScheduled } from "@/lib/notify";
+import { hasAdminKey } from "@/lib/supabase/admin";
 
 export const maxDuration = 60;
 
@@ -15,11 +16,12 @@ function authorized(request: NextRequest) {
 }
 
 /**
- * Saat başı Supabase pg_cron'dan çağrılır (bkz. migration): haftalık özet ve plan
- * hatırlatmasını üretir, vadesi gelen bildirimleri gönderir/yeniden dener.
+ * Saat başı Supabase pg_cron'dan çağrılır (bkz. migration): kurum portalından otomatik
+ * çekme, haftalık özet ve plan hatırlatması; vadesi gelen bildirimleri gönderir/yeniden dener.
  */
 export const POST = withErrorHandling("cron_notify", async (request: NextRequest) => {
   if (!authorized(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!notificationsReady()) return NextResponse.json({ skipped: "not_configured" });
+  // Senkron ve kuyruk yönetici anahtarı ister; Web Push yoksa bildirimler "kayıtlı cihaz yok" diye atlanır
+  if (!hasAdminKey()) return NextResponse.json({ skipped: "not_configured" });
   return NextResponse.json(await runScheduled());
 });

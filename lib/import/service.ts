@@ -6,6 +6,7 @@ import type { ApiContext } from "@/lib/auth/api";
 import { namesLikelySame, parseEdesisPdf } from "@/lib/parser/edesis";
 import { checkPdfBytes, safeFilename } from "@/lib/parser/file";
 import { notifyExamSaved } from "@/lib/notify";
+import { netsMatch } from "@/lib/domain/net";
 import { PdfReadError } from "@/lib/parser/pdf-text";
 import { examDraftSchema, type ExamDraft, type ParseResult } from "@/lib/parser/types";
 import { hasBlockingIssues, validateDraft, type Issue } from "@/lib/parser/validate";
@@ -55,7 +56,10 @@ async function purgeExpired(ctx: Ctx) {
   for (const job of stale ?? []) await cancelImport(ctx, job.id as string);
 }
 
-export async function createImportFromPdf(ctx: Ctx, file: File): Promise<ImportResult> {
+/** Otomatik çekmede kaynağın kendi değerleri: PDF'ten okunanla uyuşmazsa uyarı eklenir. */
+export type ImportCrossCheck = { totalNet: number | null; sourceLabel: string };
+
+export async function createImportFromPdf(ctx: Ctx, file: File, crossCheck?: ImportCrossCheck): Promise<ImportResult> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const check = checkPdfBytes(bytes);
   if (!check.ok) return { ok: false, status: 400, message: check.message };
@@ -102,6 +106,11 @@ export async function createImportFromPdf(ctx: Ctx, file: File): Promise<ImportR
     confidence: parsed.confidence,
   };
   const issues = validateDraft(parsed.draft);
+  if (crossCheck?.totalNet != null && parsed.draft.exam.total_net != null && !netsMatch(crossCheck.totalNet, parsed.draft.exam.total_net)) {
+    parsed.warnings.push(
+      `${crossCheck.sourceLabel} toplam neti (${crossCheck.totalNet.toLocaleString("tr-TR")}) PDF'ten okunandan (${parsed.draft.exam.total_net.toLocaleString("tr-TR")}) farklı; lütfen kontrol edin.`,
+    );
+  }
   const { data: job, error: jobError } = await ctx.supabase
     .from("import_jobs")
     .insert({

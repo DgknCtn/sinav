@@ -6,6 +6,7 @@ import { createAdminClient, hasAdminKey } from "@/lib/supabase/admin";
 import { logError } from "@/lib/telemetry";
 import { examSavedEvents, scheduledEvents, type Pending } from "./detect";
 import { drain, enqueue, type DrainSummary } from "./outbox";
+import { runDueSyncs } from "@/lib/sources/sync";
 import { webPushConfigured } from "./webpush";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -55,8 +56,15 @@ export async function sendTestNotification(profileId: string): Promise<DrainSumm
 }
 
 /** Saat başı zamanlayıcı: haftalık özet/plan hatırlatmasını üretir, sonra tüm kuyruğu işler. */
-export async function runScheduled(now = new Date()): Promise<DrainSummary & { scheduled: number }> {
+export async function runScheduled(now = new Date()): Promise<DrainSummary & { scheduled: number; synced: number }> {
   const admin = createAdminClient();
+  // Önce kurum portalından otomatik çekme (yeni sonuç bildirimleri aynı çalışmada gider)
+  let synced = 0;
+  try {
+    synced = await runDueSyncs(admin, now);
+  } catch (e) {
+    logError("source_sync_run_failed", e);
+  }
   const { data: subs, error } = await admin.from("push_subscriptions").select("owner_user_id");
   if (error) throw new Error(`subscriptions read: ${error.message}`);
   const owners = [...new Set((subs ?? []).map((s) => s.owner_user_id as string))];
@@ -83,5 +91,5 @@ export async function runScheduled(now = new Date()): Promise<DrainSummary & { s
       }
     }
   }
-  return { ...(await drain(admin, { now })), scheduled };
+  return { ...(await drain(admin, { now })), scheduled, synced };
 }

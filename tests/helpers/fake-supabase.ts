@@ -54,6 +54,13 @@ export function fakeSupabase(respond: (call: Call) => Result = () => ({ data: []
 
   const client = {
     from: builder,
+    // RPC çağrıları "rpc:<ad>" tablosu olarak kaydedilir
+    rpc: (fn: string, args?: unknown) => {
+      const call: Call = { table: `rpc:${fn}`, op: "select", payload: args, filters: [] };
+      calls.push(call);
+      const r = respond(call);
+      return Promise.resolve({ data: r.data ?? null, error: r.error ?? null });
+    },
     storage: {
       from: (bucket: string) => ({
         list: (prefix: string, opts: unknown) => {

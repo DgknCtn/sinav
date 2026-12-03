@@ -9,19 +9,27 @@ import { ShareLinks } from "@/components/report/share-links";
 import { isActive, listShares } from "@/lib/share/service";
 import { DeleteAllDataForm, ProfileForm } from "@/components/settings/settings-forms";
 import { NotificationSettings } from "@/components/settings/notification-settings";
+import { SourceSettings, type SourceConnectionView } from "@/components/settings/source-settings";
 import { signOutEverywhere } from "@/lib/auth/actions";
 import { requireProfile } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Ayarlar" };
+// "Şimdi kontrol et": portal + birkaç karne indirme ve ayrıştırma
+export const maxDuration = 60;
 
 export default async function SettingsPage() {
   const { supabase, profile, email } = await requireProfile();
-  const [{ count: examCount }, { count: docCount }, { data: prefs }, { data: devices }, shares] = await Promise.all([
+  const [{ count: examCount }, { count: docCount }, { data: prefs }, { data: devices }, shares, { data: source }] = await Promise.all([
     supabase.from("exams").select("id", { count: "exact", head: true }).eq("student_profile_id", profile.id),
     supabase.from("uploaded_documents").select("id", { count: "exact", head: true }).eq("student_profile_id", profile.id),
     supabase.from("notification_prefs").select("events, quiet_start, quiet_end").eq("student_profile_id", profile.id).maybeSingle(),
     supabase.from("push_subscriptions").select("id, device_label, created_at, last_success_at").order("created_at"),
     listShares({ supabase, profileId: profile.id }),
+    supabase
+      .from("source_connections")
+      .select("id, tenancy, username_hint, status, last_run_at, last_success_at, last_error, last_found")
+      .eq("student_profile_id", profile.id)
+      .maybeSingle(),
   ]);
   const now = new Date();
 
@@ -35,6 +43,20 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <ProfileForm profile={profile} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Kurum portalından otomatik çekme</CardTitle>
+            <CardDescription>
+              Sinavza (Edesis) öğrenci hesabı bağlanırsa yeni deneme karneleri her akşam 20.00&apos;de kontrol edilir ve
+              &quot;Onay bekleyenler&quot; listesine düşer; siz kontrol edip kaydetmeden hiçbir sonuç kaydedilmez. Parola şifreli
+              saklanır, uygulamada bir daha gösterilmez; bağlantıyı kaldırınca silinir.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <SourceSettings connection={(source as SourceConnectionView | null) ?? null} />
           </CardContent>
         </Card>
 

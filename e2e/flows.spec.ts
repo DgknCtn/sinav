@@ -154,6 +154,21 @@ test("paylaşılan rapor: oturumsuz açılır, yalnızca ilk ad görünür, ipta
   await visitor.close();
 });
 
+test("kurum portalı bağlantısı: geçersiz kurum kodu portala gitmeden reddedilir", async ({ page }) => {
+  await ensureProfile(page);
+  await page.goto("/settings");
+  const card = page.locator("[data-slot=card]").filter({ has: page.getByText("Kurum portalından otomatik çekme", { exact: true }) });
+  await expect(card.getByLabel("Kurum kodu")).toHaveValue("ebkurs");
+  await card.getByLabel("Kurum kodu").fill("EB KURS!");
+  await card.getByLabel("Öğrenci kullanıcı adı").fill("12345");
+  await card.getByLabel("Parola").fill("deneme");
+  await card.getByRole("button", { name: "Bağlan" }).click();
+  await expect(card.getByRole("alert")).toHaveText("Kurum kodu yalnızca harf, rakam ve tire içerebilir.");
+  // Onay bekleyen yokken liste ve Özet bandı görünmez
+  await page.goto("/import");
+  await expect(page.getByRole("heading", { name: "Onay bekleyen sonuçlar" })).toHaveCount(0);
+});
+
 test("bildirim tercihleri kaydedilir", async ({ page }) => {
   await ensureProfile(page);
   await page.goto("/settings");

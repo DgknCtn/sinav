@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { CheckCircle2Icon, FileUpIcon, LineChartIcon, ListChecksIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { listSubjectTargets } from "@/lib/targets/service";
 import { track } from "@/lib/telemetry";
 import { listRecommendations } from "@/lib/topics/service";
 import { AddToPlanButton } from "@/components/plan/add-to-plan-button";
+import { PendingBanner } from "@/components/import/pending-imports";
 
 export const metadata: Metadata = { title: "Özet" };
 
@@ -62,7 +64,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const yks = { date: yksDate.date, estimated: yksDate.estimated, days: daysBetween(today, yksDate.date) };
 
   if (all.length === 0) {
-    return <Welcome name={profile.display_name} yks={yks} />;
+    return (
+      <>
+        <Suspense fallback={null}>
+          <PendingBanner />
+        </Suspense>
+        <Welcome name={profile.display_name} yks={yks} />
+      </>
+    );
   }
 
   // Aile görünümünde önce TYT (herkesin girdiği sınav), sonra AYT
@@ -84,6 +93,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           Profil hazır. Eklediğin her denemeyle bu sayfa güncellenir.
         </p>
       ) : null}
+      <Suspense fallback={null}>
+        <PendingBanner />
+      </Suspense>
 
       <FamilySummary
         name={profile.display_name}

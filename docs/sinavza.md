@@ -47,8 +47,24 @@ Tarih: 03.12.2026. Yöntem: Kullanıcının kendi öğrenci hesabıyla **yalnız
 4. **Ön koşul:** Ayrıştırıcıya AYT şablonu ve TYT ad düzeltmesi (bu karnelerle test edilir; karneler repoya girmez, anonim JSON fixture'a dönüştürülür).
 5. **Plan B:** Bağlantı bozulursa ya da izin alınamazsa: PWA paylaşım hedefi (var), ayrıca kurumdan veli hesabı ya da Edesis'ten resmi `clientId`.
 
-## Açık sorular (kullanıcıya)
+## Karar ve uygulama (G2, 03.12.2026)
 
-- Otomatik çekmeye geçilsin mi, yoksa önce kurumdan ya da Edesis'ten izin mi istensin?
-- Kimlik bilgisi Vault'ta (Ayarlar'dan yönetilir) mı, yalnızca Vercel ortam değişkeninde mi tutulsun?
-- Senkron saati (öneri: her gün 20.00, Türkiye saati).
+Kullanıcı otomatik çekmeyi ve kimlik bilgisinin Vault'ta tutulmasını onayladı.
+
+- **Ayrıştırıcı (edesis-1.1.0):**
+  - Birleşik TYT+AYT karnesi, iptal edilen sorular ("İPTAL", herkese doğru, konusuz) ve iki satıra bölünen sınav adı destekleniyor.
+  - Dönemdeki 13 gerçek karnenin hepsi uyarısız; netler portalınkiyle aynı.
+  - Gerçek karneler yalnızca `tests/fixtures/private/` içinde (git dışı). Repoda uydurma sayılarla sentetik testler var.
+- **Veri:**
+  - `source_connections`: durum, son çalışma, maskeli kullanıcı adı, Vault kimliği.
+  - `source_items`: görülen sınavlar.
+  - Kimlik bilgisi `save_source_credentials` ile Vault'a yazılır; `get_source_credentials` yalnızca `service_role`'e açıktır.
+  - Bağlantı hangi yoldan silinirse silinsin bir tetikleyici Vault'taki parolayı da siler.
+- **Akış (`lib/sources/`):**
+  - Ayarlar'da bağlanırken bilgiler portalda bir kez doğrulanır.
+  - Saat başı tetikleyici günde bir kez (20.00) çalışır; iş kaldıysa saat başı devam eder.
+  - Her çalışmada en fazla 4 karne işlenir. Uygulamada kayıtlı ya da onay bekleyen sınav atlanır.
+  - Karne yalnızca `sinavzacdn.azureedge.net`'ten indirilir ve "Onay bekliyor" kuyruğuna düşer. Kurumun neti PDF'tekinden farklıysa uyarı eklenir.
+  - "Yeni sonuç geldi" bildirimi gider; Özet ve Yeni Sınav Ekle sayfalarında "Onay bekleyen sonuçlar" listesi görünür.
+  - Kimlik reddedilirse senkron durur (tekrar denenmez) ve sahibine bildirim gider.
+- **Gerçek portalla deneme (E2E test hesabı):** 13 karne 4 çalışmada alındı (her biri 6–10 sn). AYT ve TYT örnekleri inceleme ekranından kaydedildi. Ardından test hesabı temizlendi; Vault'ta parola kalmadığı doğrulandı.
