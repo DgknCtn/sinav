@@ -37,6 +37,7 @@ MVP aşamaları 1–6 ve F0–F7: `0d9842e` … `95a202d`. Ayrıntı git geçmi�
 | 2 | Sinavza araştırması; birleşik TYT+AYT karnesi, iptal sorular; otomatik çekme | `5e94dba`, `0a2630e`, `a9288e5` |
 | 3 | Web Push, kuyruk + yeniden deneme + sessiz saatler, saat başı zamanlayıcı | `7dd6888` |
 | 4a–4c | Konu haritası + plana ekleme; boş/yanlış dengesi; süreli paylaşım bağlantısı | `b818546`, `b989f2c`, `33ee02f` |
+| 4d | Deneme ortalamasıyla kıyas (Dersler kartı, Özet satırı) | bu commit |
 | 5 | Sistem durumu sayfası, son çalışma kaydı, dokümanlar, maliyet özeti | `662e362` |
 
 **Doğrulama:**
@@ -86,12 +87,12 @@ MVP aşamaları 1–6 ve F0–F7: `0d9842e` … `95a202d`. Ayrıntı git geçmi�
 
 ## Sıradaki işler
 
-1. **Faz 4 kalanı:** tahmini YKS puan bandı, kurum ortalamasıyla kıyas (karnedeki "ORT"), deneme takvimi + `.ics`, çalışma günlüğü.
+1. **Faz 4 kalanı:** deneme takvimi + `.ics`, çalışma günlüğü; tahmini YKS puan bandı (kullanıcı isteğiyle beklemede).
 2. **Karne biçimleri:** Yalnızca AYT'nin girildiği karne ve EA/SÖZ öğrencisinin karnesi gelince derleme eklenmeli.
 3. **Bildirim kanalları (G3):** E-posta (Resend ücretsiz) ya da WhatsApp (ücretli), kullanıcı isterse.
 4. **Geri yükleme provası:** İlk yedekle `veri-yonetimi.md` prosedürü.
 
 ## Açık sorular
 
-- Karnedeki "ORT" sütunu genel mi, kurum ortalaması mı? (Kurum ortalamasıyla kıyas maddesi buna bağlı.)
+- Karnedeki "ORT" sütunu genel mi, kurum ortalaması mı? Karnede yazmıyor; Edesis "sınav ortalaması" diyor. 12 TYT karnesinde net−ORT farkı genel (ρ 0,90) ve kurum (ρ 0,94) yüzdelikleriyle benzer ilişkili, ayırt edilemedi. Arayüz "deneme ortalaması" der; kesin bilgi kurumdan öğrenilebilir.
 - 2027 YKS tarihi ÖSYM'ce açıklanınca Ayarlar'dan girilmeli (şimdilik tahmini).

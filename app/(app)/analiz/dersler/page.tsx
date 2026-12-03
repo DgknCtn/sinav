@@ -11,6 +11,8 @@ import { Delta } from "@/components/common/status-text";
 import { parseFilters } from "@/lib/analytics/filters";
 import { applyFilters, subjectStats } from "@/lib/analytics/series";
 import { attemptBalance } from "@/lib/analytics/attempts";
+import { averageComparison } from "@/lib/analytics/average";
+import { AverageComparisonView } from "@/components/subjects/average-comparison";
 import { AttemptBalanceView } from "@/components/subjects/attempt-balance";
 import { requireProfile } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
@@ -44,6 +46,7 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/analiz/
   const stats = subjectStats(exams, type);
   const leaves = stats.filter((s) => childrenOf(s.code).length === 0);
   const balance = attemptBalance(exams, type);
+  const average = averageComparison(exams, type);
 
   return (
     <>
@@ -111,6 +114,18 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/analiz/
           </div>
         </CardContent>
       </Card>
+
+      {average ? (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Deneme ortalamasına göre</CardTitle>
+            <CardDescription>Her denemede netin, o denemeye girenlerin ortalamasıyla karşılaştırılır.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AverageComparisonView data={average} type={type} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {balance ? (
         <Card className="mb-6">

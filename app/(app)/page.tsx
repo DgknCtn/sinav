@@ -24,6 +24,7 @@ import { listSubjectTargets } from "@/lib/targets/service";
 import { track } from "@/lib/telemetry";
 import { listRecommendations } from "@/lib/topics/service";
 import { AddToPlanButton } from "@/components/plan/add-to-plan-button";
+import { examAverage } from "@/lib/analytics/average";
 import { PendingBanner } from "@/components/import/pending-imports";
 
 export const metadata: Metadata = { title: "Özet" };
@@ -98,6 +99,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       </Suspense>
 
       <FamilySummary
+        averages={Object.fromEntries(all.map((e) => [e.id, examAverage(e)]))}
         name={profile.display_name}
         yks={yks}
         momenta={momenta}

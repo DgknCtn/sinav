@@ -9,6 +9,22 @@ export type DeltaDatum = { name: string; delta: number };
 
 const AXIS = { fontSize: 11, fill: "var(--muted-foreground)" };
 
+/**
+ * Değer etiketi: artıda çubuğun ucunda, eksi değerde sıfır çizgisinin sağında. Eksi etiketi çubuğun
+ * sol ucuna yazılırsa ders adlarının üstüne biner.
+ */
+function DeltaLabel(props: unknown) {
+  const { x, y, width, height, value } = props as { x?: number | string; y?: number | string; width?: number | string; height?: number | string; value?: number | string };
+  if (x == null || y == null || width == null || height == null || value == null) return null;
+  const [bx, by, bw, bh, v] = [Number(x), Number(y), Number(width), Number(height), Number(value)];
+  const zeroOrEnd = Math.max(bx, bx + bw);
+  return (
+    <text x={zeroOrEnd + 4} y={by + bh / 2} dominantBaseline="central" fontSize={11} fill="var(--foreground)">
+      {formatSigned(v)}
+    </text>
+  );
+}
+
 /** İki sınav arasındaki ders neti farkları (yatay çubuk, sıfır çizgisinden ayrışan). */
 export function DeltaBarChart({ data, caption }: { data: DeltaDatum[]; caption: string }) {
   const compact = useIsCompact();
@@ -47,7 +63,7 @@ export function DeltaBarChart({ data, caption }: { data: DeltaDatum[]; caption: 
               {data.map((d) => (
                 <Cell key={d.name} fill={d.delta >= 0 ? "var(--chart-1)" : "var(--chart-2)"} />
               ))}
-              <LabelList dataKey="delta" position="right" formatter={(v: unknown) => formatSigned(Number(v))} style={{ fontSize: 11, fill: "var(--foreground)" }} />
+              <LabelList dataKey="delta" content={DeltaLabel} />
             </Bar>
           </BarChart>
         </ResponsiveContainer>

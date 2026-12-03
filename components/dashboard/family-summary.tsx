@@ -15,6 +15,8 @@ export type FamilySummaryProps = {
   sentence: string | null;
   goal: { label: string; distance: number | null; reached: boolean } | null;
   plan: { done: number; total: number };
+  /** Sınav kimliği → deneme ortalaması (karnedeki ORT toplamı); yoksa null */
+  averages?: Record<string, number | null>;
 };
 
 const DIRECTION_STYLE = {
@@ -27,7 +29,7 @@ const DIRECTION_STYLE = {
  * Özetin ilk ekranı: teknik olmayan bir veli de 10 saniyede "durum nasıl?" sorusunun
  * cevabını görür. Jargon yok; "net" ilk kullanıldığı yerde açıklanır.
  */
-export function FamilySummary({ name, yks, momenta, sentence, goal, plan }: FamilySummaryProps) {
+export function FamilySummary({ name, yks, momenta, sentence, goal, plan, averages = {} }: FamilySummaryProps) {
   const first = name.split(" ")[0];
   return (
     <section aria-labelledby="ozet-baslik" className="space-y-4">
@@ -129,6 +131,9 @@ export function FamilySummary({ name, yks, momenta, sentence, goal, plan }: Fami
                 </span>
               ) : null}
             </div>
+            {averages[m.latest.id] != null ? (
+              <AverageLine net={m.latest.total_net} avg={averages[m.latest.id]!} />
+            ) : null}
           </article>
         ))}
       </div>
@@ -163,3 +168,18 @@ export function FamilySummary({ name, yks, momenta, sentence, goal, plan }: Fami
   );
 }
 
+
+/** "Deneme ortalaması 53,31 · 16,69 net üstünde" */
+function AverageLine({ net, avg }: { net: number | null; avg: number }) {
+  if (net == null) return null;
+  const diff = net - avg;
+  return (
+    <p className="text-sm">
+      <span className="text-muted-foreground">Deneme ortalaması {formatNet(avg)}</span>
+      {" · "}
+      <span className={cn("font-bold", diff >= 0 ? "text-success" : "text-destructive")}>
+        {formatNet(Math.abs(diff))} net {diff >= 0 ? "üstünde" : "altında"}
+      </span>
+    </p>
+  );
+}

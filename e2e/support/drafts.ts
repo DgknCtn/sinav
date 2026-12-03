@@ -12,7 +12,8 @@ export function tytDraft(name: string, date: string, opts: { wrongOran?: number 
     blank_count: n - c - w,
     net: Math.round((c - w / 4) * 100) / 100,
     computed_net: Math.round((c - w / 4) * 100) / 100,
-    reference_avg: null,
+    // Karnedeki "ORT" (deneme ortalaması): sorunun yarısı
+    reference_avg: Math.round(n * 0.5 * 100) / 100,
   });
   const mat = leaf("TYT_MAT_M", "TYT_MAT", 30, 30 - wrongOran - 2, wrongOran);
   const geo = leaf("TYT_GEO", "TYT_MAT", 10, 8, 1);

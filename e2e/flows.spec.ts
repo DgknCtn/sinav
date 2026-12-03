@@ -80,8 +80,13 @@ test("öneriden haftalık plan ve görev tamamlama", async ({ page }) => {
     expect(res.status(), await res.text()).toBe(201);
   }
   await page.goto("/analiz/dersler");
+  await expect(page.getByText("Deneme ortalamasına göre", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Son 3 denemenin 3'ünde ortalamanın üstünde/)).toBeVisible();
   await expect(page.getByText("Boş ve yanlış dengesi", { exact: true })).toBeVisible();
   await expect(page.getByText("Yanlışların götürdüğü")).toBeVisible();
+
+  await page.goto("/");
+  await expect(page.getByText(/Deneme ortalaması 40,00/).first()).toBeVisible();
 
   await page.goto("/analiz/konular");
   await expect(page.getByRole("heading", { name: "Matematik" })).toBeVisible(); // konu haritası
