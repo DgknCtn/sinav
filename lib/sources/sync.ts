@@ -76,7 +76,12 @@ export async function syncConnection(
 
   const [{ data: seenRows }, { data: examRows }, { data: pendingRows }] = await Promise.all([
     admin.from("source_items").select("external_id").eq("connection_id", c.id),
-    admin.from("exams").select("exam_date, exam_type, exam_name").eq("student_profile_id", c.student_profile_id),
+    // Geçmiş tablosundan gelen özet kayıtlar "var" sayılmaz: tam karnesi gelince inceleme ekranında tamamlanır
+    admin
+      .from("exams")
+      .select("exam_date, exam_type, exam_name")
+      .eq("student_profile_id", c.student_profile_id)
+      .neq("source_kind", "history_table"),
     admin.from("import_jobs").select("extracted_data").eq("student_profile_id", c.student_profile_id).eq("status", "awaiting_confirmation"),
   ]);
   // Onay bekleyen (elle yüklenmiş) içe aktarmalar da "zaten var" sayılır

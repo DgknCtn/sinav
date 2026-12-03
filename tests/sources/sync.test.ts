@@ -55,6 +55,14 @@ describe("senkron", () => {
     expect(enqueue).toHaveBeenCalledWith(expect.anything(), "p1", [expect.objectContaining({ event: "import_ready", key: "import-ready-imp-2" })]);
   });
 
+  it("özet kayıtlar (geçmiş tablosu) çekmeyi engellemez: tam karne alınır", async () => {
+    createImportFromPdf.mockResolvedValue({ ok: true, importId: "imp-x" });
+    const f = db();
+    await syncConnection(f.supabase, conn as never, { makeSource: source() as never });
+    const examsQuery = f.calls.find((c) => c.table === "exams")!;
+    expect(examsQuery.filters).toContainEqual(["neq", "source_kind", "history_table"]);
+  });
+
   it("kimlik reddedilirse durur, karne istemez, sahibine bildirir", async () => {
     const f = db();
     const listExams = vi.fn();
