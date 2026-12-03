@@ -48,6 +48,8 @@ function combinedReport(): PageText[] {
     t(250, 444, "SON 2 SINAVIN SONUÇLARI"),
     t(28, 545, "NO"), t(62, 545, "TARİHİ"), t(176, 545, "SINAV ADI"), t(291, 545, "EDE-SOS"), t(336, 545, "SOS-2"), t(375, 545, "AYT-MAT"), t(425, 545, "AYT-FEN"), t(470, 545, "T.NET"), t(524, 545, "SIR/KAT"),
     t(32, 557, "1"), t(62, 557, "02.03.2026"), t(110, 557, "DEMO AYT-1(DEMO AYT-1)"), t(296, 557, "0,00"), t(338, 557, "0,00"), t(379, 557, "17,25"), t(430, 557, "13,25"), t(472, 557, "30,50"), t(519, 557, "6.000/18.000"),
+    // Edesis aynı sınavı ikinci kez listeleyebiliyor
+    t(32, 568, "2"), t(62, 568, "02.03.2026"), t(110, 568, "DEMO AYT-1(DEMO AYT-1)"), t(296, 568, "0,00"), t(338, 568, "0,00"), t(379, 568, "17,25"), t(430, 568, "13,25"), t(472, 568, "30,50"), t(519, 568, "6.000/18.000"),
   ];
   const p2 = [
     t(272, 37, "KONU ANALİZİ"),
@@ -110,6 +112,8 @@ describe("birleşik TYT + AYT karnesi", () => {
   it("geçmiş tablosunun AYT sütunları başlıktan eşleşir", () => {
     expect(d.history[0].subject_nets).toEqual({ AYT_TDE_SOS1: 0, AYT_SOS2: 0, AYT_MAT: 17.25, AYT_FEN: 13.25 });
     expect(d.history[0]).toMatchObject({ total_net: 30.5, rank_general: 6000, participants_general: 18000, is_current: true });
+    // Aynı sınavın tekrarlanan satırı da "bu sınav": özet kayıt olarak önerilmez
+    expect(d.history.map((h) => h.is_current)).toEqual([true, true]);
   });
 
   it("konu bölümü sütun sonunda bitmez; girilmeyen testin soruları alınmaz", () => {

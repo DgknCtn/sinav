@@ -30,7 +30,7 @@ import {
   type SubjectRow,
 } from "../types";
 
-export const PARSER_VERSION = "edesis-1.1.0";
+export const PARSER_VERSION = "edesis-1.1.1";
 
 /** Başlık karşılaştırması için Türkçe karakterleri sadeleştirir: "SİNİF" → "SINIF" */
 function plain(s: string): string {
@@ -521,14 +521,13 @@ function parseHistory(lines: Line[], ctx: Ctx, type: ExamType | null) {
     draft.history.push(row);
   }
 
-  // İçe aktarılan sınavın kendisine karşılık gelen satır
-  const current = draft.history.find(
-    (h) =>
-      h.exam_date === draft.exam.exam_date &&
-      draft.exam.exam_name != null &&
-      namesLikelySame(h.exam_name, draft.exam.exam_name),
-  );
-  if (current) current.is_current = true;
+  // İçe aktarılan sınavın kendisine karşılık gelen satır(lar). Edesis aynı sınavı tabloda
+  // iki kez listeleyebiliyor (birleşik karne); hepsi "bu sınav" sayılır, özet kayıt önerilmez.
+  for (const h of draft.history) {
+    if (h.exam_date === draft.exam.exam_date && draft.exam.exam_name != null && namesLikelySame(h.exam_name, draft.exam.exam_name)) {
+      h.is_current = true;
+    }
+  }
 }
 
 /** Kesik ("…") adları da dikkate alarak iki sınav adının aynı olup olmadığı. */
