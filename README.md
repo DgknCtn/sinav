@@ -1,127 +1,162 @@
 # Sınav Takip
 
-TYT/AYT deneme sonuçlarını Edesis PDF'lerinden içe aktaran, kullanıcıya doğrulatan ve analiz eden özel web uygulaması.
-Ürün gereksinimleri: [`claude.md`](./claude.md) · Veri yönetimi: [`docs/veri-yonetimi.md`](./docs/veri-yonetimi.md)
+TYT/AYT deneme sonuçlarını Edesis karnelerinden (PDF ya da kurum portalından otomatik) içe aktaran, kullanıcıya doğrulatan, analiz eden ve aileye anlaşılır biçimde gösteren özel web uygulaması.
 
-**Yığın:** Next.js 16 (App Router, Cache Components) · Supabase (Postgres + Auth + özel Storage + pg_cron) · Tailwind + shadcn/ui · Recharts · Zod · unpdf (pdf.js) · @react-pdf/renderer · Vitest · Playwright + axe
+**Dokümanlar:**
+- Ürün gereksinimleri: [`claude.md`](./claude.md)
+- Denetim: [`docs/denetim.md`](./docs/denetim.md)
+- Tasarım: [`docs/tasarim.md`](./docs/tasarim.md)
+- Bildirimler: [`docs/bildirimler.md`](./docs/bildirimler.md)
+- Kurum portalı: [`docs/sinavza.md`](./docs/sinavza.md)
+- Veri yönetimi: [`docs/veri-yonetimi.md`](./docs/veri-yonetimi.md)
+
+**Yığın:**
+- Next.js 16 (App Router, Cache Components)
+- Supabase (Postgres + Auth + özel Storage + pg_cron/pg_net + Vault)
+- Tailwind 4 + shadcn/base-ui, Recharts, Zod
+- unpdf (pdf.js), @react-pdf/renderer, web-push
+- Vitest, Playwright + axe
 
 ## Özellikler
 
-- **PDF içe aktarma:** Edesis TYT raporundan başlık, ders analizi (D/Y/B/net/ortalama), puan ve tüm sıralamalar
-  (genel/kurum/şube/sınıf + katılımcı), ÖSYM eşdeğer sıralamaları, "son 6 sınav" tablosu ve **soru bazlı konu analizi**.
-  Koordinat tabanlı tablo okuma; PDF'deki ligatür bozulmaları düzeltilir; OCR yok, PDF üçüncü tarafa gönderilmez.
-- **Doğrulama ekranı:** hiçbir sonuç onaysız kaydedilmez; türetilen/bulunamayan alanlar işaretlenir, tutarlılık kontrolleri
-  canlı çalışır (D+Y+B=Soru, D−Y/4, grup toplamları, konu analizi ↔ ders tablosu, sıralama ≤ katılımcı). PDF yan panelde.
-- **Geçmiş tablosundan özet kayıtlar:** tek PDF ile önceki 5 sınav net/sıralama düzeyinde eklenir; o sınavın PDF'i
-  sonradan yüklenince kayıt tamamlanır.
-- **Mükerrer kontrolü** (dosya özeti + tür/tarih/ad), **idempotent onay**, tek transaction'da kayıt (Postgres RPC).
-- **Elle giriş** (TYT/AYT) — AYT PDF şablonu doğrulanana kadar AYT için bu yol kullanılır.
-- **Genel bakış:** özet kartı (son deneme ve değişim, YKS geri sayımı, "bugün odaklan" konusu, haftalık plan ilerlemesi),
-  TYT/AYT göstergeleri, kurala dayalı "öne çıkanlar" (rekor, 3 denemelik seri, düşüş, artan boşlar, yanlış oranı,
-  hedef hızı), eğilim grafikleri, son sınav özeti, güçlü/gelişmeli dersler.
-- **Haftalık plan:** önerilerden tek dokunuşla görev, elle görev; görev tamamlanınca bağlı öneri de kapanır.
-- **Ders net hedefleri:** ders başına hedef, ilerleme ve hedefe yetişmek için gereken hız.
-- **Veli raporu:** son 30 gün / 3 ay / 1 yıl için tek tıkla PDF (eğilim, denemeler, konular, hedefler, plan).
-- **Sınavlarım, sınav ayrıntısı, düzenleme (revizyon geçmişiyle), silme, iki sınav karşılaştırması.**
-- **Ders analizi** (ders başına net ve D/Y/B eğilimleri), **Konular** (konu × sınav tablosu, açıklanabilir öneri kuralı,
-  tamamlandı/ertele, konu birleştirme), **Hedefler** (ÖSYM eşdeğerine göre mesafe, yüzdelik eğilimi).
-- **Ayarlar:** profil (AYT puan türü, YKS tarihi), açık/koyu tema, veli raporu, JSON dışa aktarma, tüm verileri silme.
-- **Mobil öncelikli arayüz:** alt menü, kart görünümleri, 40 px dokunma hedefleri, ana ekrana eklenebilir (manifest).
+- **İçe aktarma**
+  - **Edesis karneleri:** TYT karnesi ve birleşik TYT+AYT karnesi okunur: ders analizi (D/Y/B/net/ortalama), puanlar, tüm sıralamalar, ÖSYM eşdeğerleri, geçmiş tablosu ve soru bazlı konu analizi.
+  - **Okuma yöntemi:** Koordinat tabanlı; ligatür onarımı yapılır, iptal edilen sorular doğru sayılır. OCR yok, PDF üçüncü tarafa gönderilmez.
+  - **Kurum portalından otomatik çekme (Sinavza/Edesis):** Yeni karneler her akşam alınır ve "Onay bekleyen sonuçlar"a düşer.
+  - **Paylaş menüsünden yükleme:** Android'de "Paylaş → Sınav Takip" ile PDF doğrudan yüklenir.
+  - **Elle giriş** (TYT/AYT).
+- **Doğrulama:**
+  - Hiçbir sonuç onaysız kaydedilmez.
+  - Canlı tutarlılık kontrolleri: D+Y+B=Soru, D−Y/4, grup toplamları, konu analizi ↔ ders tablosu, sıralama ≤ katılımcı.
+  - Mükerrer kontrolü yapılır; kayıt tek transaction'da yapılır.
+  - Telefonda üç adımlı ekran; PDF alttan açılan panelde.
+- **Özet (aile görünümü):**
+  - YKS geri sayımı ve büyük "yükseliyor / sabit / düşüyor" göstergesi.
+  - Son denemeler ve tek cümlelik özet.
+  - Hedefe mesafe ve haftalık plan.
+  - Net eğilimi (aralık seçici).
+  - "Bu hafta çalışılacaklar" (tek dokunuşla plana ekleme).
+- **Analiz:**
+  - **Konular:** Konu haritası, konu × sınav tablosu, açıklanabilir öneri kuralı.
+  - **Dersler:** Net ve D/Y/B eğilimleri; boş ↔ yanlış dengesi (süre yönetimi, riskli tahmin).
+  - **Hedefler:** ÖSYM eşdeğerine göre mesafe.
+- **Plan:** Haftalık görevler; önerilerden ya da elle eklenir.
+- **Veli raporu:** PDF olarak indirme ya da süreli, salt okunur paylaşım bağlantısı (WhatsApp'tan gönderilebilir). Bağlantıda yalnızca ilk ad görünür.
+- **Bildirimler (Web Push):** Yeni sonuç, rekor, üst üste düşüş, haftalık özet, plan hatırlatması, kurumdan yeni sonuç. Sessiz saatler var; içerik uçtan uca şifreli.
+- **Ayarlar:** Profil, tema, bildirimler, kurum portalı, veli raporu, JSON dışa aktarma, tüm verileri silme ve **Sistem durumu** sayfası.
+- **Uygulama gibi kullanım (PWA):**
+  - Ana ekrana eklenebilir.
+  - Çevrimdışıyken son görülen sayfa gösterilir.
+  - Koyu tema ve azaltılmış hareket desteklenir.
+  - Dokunma hedefleri en az 44 px.
 
 ## Kurulum
 
-1. **Supabase projesi oluştur** (supabase.com → New project).
-2. **Ortam değişkenleri:** `.env.example` → `.env.local`; Supabase → Project Settings → API'deki URL ve publishable key.
-3. **Şemayı uygula:**
+1. **Supabase projesi** oluşturun (supabase.com → New project; ücretsiz plan yeterli).
+2. **Ortam değişkenleri:** `.env.example` → `.env.local`. Tablo aşağıda.
+3. **Şemayı uygulayın:**
    ```bash
    npx supabase login
    npx supabase link --project-ref <proje-ref>
-   npm run db:push        # supabase/migrations/* uygulanır (tablolar, RLS, bucket, RPC'ler)
+   npm run db:push   # tablolar, RLS, bucket, RPC'ler, pg_cron işleri
    ```
-4. **Auth ayarları (Supabase panelinde):**
-   - Authentication → Sign In / Providers → **Allow new users to sign up: kapalı**
-   - Authentication → Users → **Add user** ile tek hesabı oluştur (öğrenci ve aile aynı hesabı kullanır)
-   - Authentication → URL Configuration → Site URL'i ve `<site>/auth/confirm` adresini Redirect URL'lere ekle
-5. **Çalıştır:** `npm install && npm run dev` → http://localhost:3000 → giriş → profil kurulumu → ilk PDF.
+4. **Auth (Supabase panelinde):**
+   - Kayıt kapalı (*Allow new users to sign up*).
+   - Tek hesap: *Users → Add user*.
+   - *URL Configuration*: Site URL ve `<site>/auth/confirm`.
+5. **Saat başı tetikleyici (bir kez, SQL Editor).** Adres ve anahtar repoda değil, Vault'ta durur:
+   ```sql
+   select vault.create_secret('https://<site>/api/cron/notify', 'notify_drain_url');
+   select vault.create_secret('<CRON_SECRET ile aynı>', 'cron_secret');
+   ```
+6. **Çalıştırın:** `npm install && npm run dev` → http://localhost:3000
+
+### Ortam değişkenleri
+
+| Değişken | Gerekli olduğu yer | Not |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Her şey | Supabase → Project Settings → API |
+| `NEXT_PUBLIC_SITE_URL` | Şifre sıfırlama, paylaşım bağlantısı | Üretimde zorunlu |
+| `SUPABASE_SECRET_KEY` | Otomatik çekme, bildirim kuyruğu, saat başı işler | **Gizli**, yalnızca sunucu; asla `NEXT_PUBLIC_` yapmayın |
+| `CRON_SECRET` | `/api/cron/notify` kimlik doğrulaması | En az 32 karakter (`openssl rand -hex 32`); Vault'taki `cron_secret` ile aynı |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Telefona bildirim | `node -e "console.log(require('web-push').generateVAPIDKeys())"` |
+| `E2E_EMAIL`, `E2E_PASSWORD` | Yalnızca testler | Adresi `e2e` ile başlayan ayrı hesap |
+
+Eksik değişken uygulamayı bozmaz; ilgili özellik kapalı kalır. Ayarlar → **Sistem durumu** hangi ayarın eksik olduğunu gösterir (değerleri göstermez).
+
+Kurum portalı kimlik bilgisi ortam değişkeni **değildir**: Ayarlar'dan girilir ve Supabase Vault'ta şifreli saklanır.
 
 ### Vercel'e dağıtım
 
-1. vercel.com → *Add New → Project* → GitHub'daki `sinav` reposunu içe aktarın (çerçeve otomatik: Next.js).
-2. Ortam değişkenleri: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`,
-   `NEXT_PUBLIC_SITE_URL` (üretim adresi, ör. `https://sinav-takip.vercel.app`; üretimde zorunlu).
-3. Supabase → Authentication → URL Configuration: *Site URL* = üretim adresi, *Redirect URLs*'e
-   `<üretim adresi>/auth/confirm` ekleyin.
-4. Bölge `vercel.json` ile Supabase'e yakın `dub1` (İrlanda); PDF uçlarında `maxDuration = 30`.
-5. Önerilen: Vercel → Firewall'da `/login` (POST), `/api/imports` ve `/api/imports/*/confirm` için hız sınırı kuralı.
+1. vercel.com → *Add New → Project* → GitHub'daki repo (çerçeve otomatik: Next.js).
+2. Yukarıdaki ortam değişkenlerini *Production* için ekleyin ve yeniden dağıtın.
+3. Bölge `vercel.json` ile Supabase'e yakın `dub1` (İrlanda).
+4. Önerilen: Vercel Firewall'da `/api/imports*` ve `/r/*` için hız sınırı.
 
 ### CI ve yedekleme (GitHub Actions)
 
-- `.github/workflows/ci.yml`: her push/PR'da lint, tip, birim testleri, derleme, `npm audit`. Gizli değişkenler
-  `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `E2E_EMAIL`, `E2E_PASSWORD` tanımlıysa
-  main'e push'ta Playwright testleri de çalışır.
-- `.github/workflows/backup.yml`: her pazartesi şifreli (AES-256) veritabanı yedeği; `SUPABASE_DB_URL` ve
-  `BACKUP_PASSPHRASE` gizli değişkenlerini ister. Ayrıntı: [`docs/veri-yonetimi.md`](./docs/veri-yonetimi.md).
-- `.github/dependabot.yml`: haftalık bağımlılık güncellemeleri.
+- **`ci.yml`:** Lint, tip, birim testleri, derleme, `npm audit`. Gizli değişkenler varsa Playwright testleri de çalışır.
+- **`backup.yml`:** Haftalık şifreli veritabanı yedeği ([`docs/veri-yonetimi.md`](./docs/veri-yonetimi.md)).
+- **`dependabot.yml`:** Haftalık bağımlılık güncellemeleri.
 
 ## Komutlar
 
 | Komut | Açıklama |
 |---|---|
-| `npm run dev` / `npm run build` | Geliştirme sunucusu / üretim derlemesi |
+| `npm run dev` / `npm run build` | Geliştirme / üretim derlemesi |
 | `npm run lint` / `npm run typecheck` | Statik kontroller |
-| `npm test` / `npm run test:coverage` | Vitest: ayrıştırıcı, doğrulama, analitik, servisler, rapor, bileşen render ve **PGlite üzerinde gerçek migration + RLS + RPC** testleri |
-| `npm run e2e` | Playwright uçtan uca testler (aşağıya bakın) |
+| `npm test` | Vitest (aşağıdaki testler) |
+| `npm run e2e` | Playwright: masaüstü 1280 + mobil 390; akışlar, taşma, axe (WCAG 2 A/AA), görsel regresyon (macOS) |
 | `npm run db:push` / `npm run db:types` | Migration'ları uygula / tipleri üret |
 
-### Testler ve gizli örnek PDF
+`npm test` şunları kapsar:
+- Ayrıştırıcı ve doğrulama.
+- Analitik, servisler, rapor, bildirim ve kaynak senkronu.
+- PGlite üzerinde gerçek migration + RLS + RPC testleri (Vault taklidiyle).
 
-Gerçek sınav PDF'leri kişisel veri içerdiğinden repoda tutulmaz. `tests/fixtures/private/` klasörüne
-`tyt-mikroorijinal-2026-10-09.pdf` adıyla konduğunda altın test ve entegrasyon testleri çalışır, yoksa atlanır.
-Yeni bir rapor biçimi desteklendiğinde örneği bu klasöre ekleyip altın testini yazın (regresyon güvencesi).
+### Testler ve gizli karneler
 
-E2E testleri aynı Supabase projesinde **ayrı bir test kullanıcısıyla** çalışır (RLS ile gerçek veriden yalıtılmış).
-Testler yalnızca e-postası `e2e` ile başlayan hesabı kabul eder ve başta/sonda o hesabın verisini siler:
-```bash
-npx playwright install chromium
-# .env.local içinde E2E_EMAIL=e2e-…  ve E2E_PASSWORD=…
-npm run e2e          # masaüstü + mobil; akışlar, taşma ve axe (WCAG 2 A/AA) kontrolü
-```
+Gerçek karneler kişisel veri içerdiğinden repoda tutulmaz. `tests/fixtures/private/` (git dışı) klasörüne konan karneler, `expected.json`'daki kurum netleriyle karşılaştırılır (`tests/parser/edesis-corpus.test.ts`). Klasör yoksa bu testler atlanır. Repoda uydurma sayılarla kurulmuş sentetik karne testleri vardır.
 
-## API
+E2E testleri aynı Supabase projesinde ayrı bir test hesabıyla çalışır ve başta/sonda o hesabın verisini siler (yalnızca `e2e…` adresini kabul eder).
 
-Tüm uçlar oturum gerektirir (yoksa `401`); her sorgu RLS ile kullanıcının profiliyle sınırlıdır.
+## Mimari
 
-```http
-POST   /api/imports                      (multipart, alan: file)
-GET    /api/imports/{importId}
-POST   /api/imports/{importId}/confirm   {draft, historyRows, upgradeExamId, allowDuplicate}
-GET    /api/exams?type&from&to&last      POST /api/exams {draft}
-GET    /api/exams/{id}  PATCH /api/exams/{id} {draft, reason}  DELETE /api/exams/{id}?deletePdf=1
-GET    /api/exams/{id}/subjects
-GET    /api/analytics/overview | trends | subjects
-GET    /api/goals  POST /api/goals  PATCH|DELETE /api/goals/{id}
-GET    /api/recommendations  PATCH /api/recommendations/{id} {status, priority?}
-GET    /api/documents/{id}/download      (60 sn imzalı URL'ye yönlendirir)
-GET    /api/export                       (tüm verilerin JSON dökümü)
-GET    /api/reports?days=30|90|365       (veli için PDF gelişim raporu)
-```
-
-## Mimari notlar
-
-- `lib/parser/edesis` — saf ayrıştırıcı (`parseEdesisPdf(buffer) → {draft, confidence, warnings}`), `PARSER_VERSION`
-- `lib/parser/validate.ts` — kayıt öncesi tutarlılık kontrolleri (sunucu ve istemcide aynı kod)
-- `supabase/migrations` — şema, RLS, `confirm_import` / `update_exam` RPC'leri (security invoker)
-- `lib/analytics` — eğilim, karşılaştırma, hedef, içgörü ve konu öneri kuralları (saf fonksiyonlar, test edilir)
-- `lib/report` — rapor modeli (saf) ve PDF belgesi; yazı tipleri `lib/report/fonts` (SIL OFL)
-- `lib/supabase/paginate.ts` — PostgREST'in 1000 satır sınırına takılmadan okuma
-- Güvenlik: CSP ve güvenlik başlıkları (`next.config.ts`), açık yönlendirme koruması (`lib/auth/redirect.ts`),
-  API hataları JSON olarak döner ve `instrumentation.ts` ile yapılandırılmış log üretir.
-- `proxy.ts` yalnızca yönlendirir; yetki kontrolü `requireUser()` / `getApiContext()` ve RLS ile yapılır.
+- **`lib/parser/edesis`:** Saf ayrıştırıcı.
+  - Girişler: `parseEdesisPdf(bytes)` ve `parseEdesisPages(pages)`.
+  - Sonuç: `{template, draft, confidence, warnings}`.
+  - Sürüm: `PARSER_VERSION`.
+- **`lib/parser/validate.ts`:** Kayıt öncesi tutarlılık kontrolleri; sunucu ve istemcide aynı kod.
+- **`lib/sources/`:** Kaynaktan bağımsız arayüz (`ExamSource`), Sinavza istemcisi, saf senkron planı (`plan.ts`) ve senkron (`sync.ts`).
+- **`lib/notify/`:**
+  - Olaylar ve saf olay üretimi (`detect.ts`).
+  - Kuyruk: idempotency anahtarı, koşullu üstlenme, artan beklemeyle yeniden deneme, sessiz saatler.
+  - Web Push gönderici.
+- **`lib/analytics/`:** Eğilim, gidişat, içgörü, konu önerisi, konu haritası, boş/yanlış dengesi, hedef; saf fonksiyonlar.
+- **`lib/share/`:** Süreli paylaşım. Anahtar URL'de, veritabanında yalnızca SHA-256 özeti; veri tek `security definer` fonksiyonla okunur.
+- **`lib/status/`:** Sistem durumu (kurulum kontrolleri, son çalışma kayıtları).
+- **`supabase/migrations`:**
+  - Şema, RLS, `confirm_import` / `update_exam` RPC'leri.
+  - pg_cron işleri: günlük temizlik, saat başı tetikleyici.
+  - Vault kullanan fonksiyonlar.
+  - Her migration'ın başında geri alma adımları yazılıdır.
+- **Saat başı akış:** pg_cron → pg_net → `POST /api/cron/notify` (`CRON_SECRET`). Sırasıyla vadesi gelen senkronlar, zamanlanmış bildirimler, kuyruk ve son çalışma kaydı.
+- **Güvenlik:**
+  - CSP ve güvenlik başlıkları (`next.config.ts`).
+  - Açık yönlendirme koruması.
+  - Tarayıcıdan giriş: Supabase deneme sınırı gerçek kullanıcı IP'sine uygulanır.
+  - API hataları JSON; `instrumentation.ts` ile kişisel veri içermeyen yapılandırılmış log.
+  - `proxy.ts` yalnızca yönlendirir; yetki kontrolü `requireUser()` / `getApiContext()` ve RLS ile yapılır.
 
 ## Bilinen sınırlar
 
-- **AYT:** Edesis AYT rapor şablonu henüz örnek PDF ile doğrulanmadı. Ayrıştırıcı AYT'yi tanırsa uyarıyla taslak
-  üretir; güvenilir yol şimdilik elle giriştir. Örnek gelince `lib/domain/subjects.ts` eşlemeleri ve altın test eklenecek.
-- Ligatür çözümü sözlük + ünlü uyumu sezgiseline dayanır; nadiren yanlış harf seçilirse konu adı doğrulama ekranında
-  görünür ve "Konuları birleştir" ile düzeltilebilir.
-- Dosya sınırı 4 MB'dir (Vercel istek gövdesi sınırı; gerçek raporlar ~120 KB).
+- **Kurum portalı resmi API değildir.** Edesis arayüzünü değiştirirse senkron durur; Sistem durumu ve bildirim bunu gösterir. Resmi yol için Edesis'ten `clientId` gerekir ([`docs/sinavza.md`](./docs/sinavza.md)).
+- **Diğer karne biçimleri:** Yalnızca AYT'nin girildiği (TYT'siz) ya da EA/SÖZ öğrencisinin karnesi henüz gerçek örnekle denenmedi. Ayrıştırıcı uyarıyla taslak üretir.
+- **iOS:**
+  - Paylaş menüsünden yükleme desteklenmez; dosya seçme yolu vardır.
+  - Bildirim için uygulama ana ekrana eklenmelidir (iOS 16.4+).
+- **Vercel ücretsiz katmanı:** Fonksiyon süresi 60 sn; senkron bu yüzden çalışma başına en fazla 4 karne işler.
+- **Supabase ücretsiz planı:** 7 gün işlem olmazsa projeyi duraklatır. Saat başı tetikleyici veritabanını kullandığı için bu pratikte olmaz.
+- **Paylaşılan rapor:** Geçersiz bağlantıda üretimde HTTP durumu 200 kalabilir; içerik "bulunamadı" ekranıdır ve `noindex` eklenir.
+- **Ligatür onarımı:** Sözlük ve ünlü uyumu sezgiseline dayanır. Nadiren yanlış harf seçilirse konu adı doğrulama ekranında görünür ve "Konuları birleştir" ile düzeltilebilir.
+- **Dosya sınırı:** 4 MB (Vercel istek gövdesi sınırı; gerçek karneler ~100–250 KB).

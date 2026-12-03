@@ -188,7 +188,7 @@ test("bildirim tercihleri kaydedilir", async ({ page }) => {
 
 test("ana sayfalar taşmaz ve ciddi erişilebilirlik hatası içermez", async ({ page }, info) => {
   await ensureProfile(page);
-  for (const path of ["/", "/exams", "/analiz/konular", "/analiz/dersler", "/analiz/hedefler", "/plan", "/import", "/settings"]) {
+  for (const path of ["/", "/exams", "/analiz/konular", "/analiz/dersler", "/analiz/hedefler", "/plan", "/import", "/settings", "/settings/durum"]) {
     await page.goto(path, { waitUntil: "networkidle" });
     await expectNoHorizontalOverflow(page);
     const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();

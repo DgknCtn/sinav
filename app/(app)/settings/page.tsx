@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { FileJsonIcon, LogOutIcon } from "lucide-react";
+import Link from "next/link";
+import { ActivityIcon, FileJsonIcon, LogOutIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/app/page-header";
@@ -35,7 +36,15 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Ayarlar" description={email ? `Oturum: ${email}` : undefined} />
+      <PageHeader
+        title="Ayarlar"
+        description={email ? `Oturum: ${email}` : undefined}
+        actions={
+          <Link href="/settings/durum" className={buttonVariants({ variant: "outline" })}>
+            <ActivityIcon aria-hidden /> Sistem durumu
+          </Link>
+        }
+      />
       <div className="space-y-6">
         <Card>
           <CardHeader>

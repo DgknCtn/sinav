@@ -1,71 +1,97 @@
 # Uygulama planı ve güncel durum
 
-_Son güncelleme: 2026-11-29_
+_Son güncelleme: 2026-12-03_
 
-Ürün gereksinimleri: [`claude.md`](../claude.md) · Kurulum ve API: [`README.md`](../README.md) · Veri yönetimi: [`veri-yonetimi.md`](./veri-yonetimi.md)
+Ürün gereksinimleri: [`claude.md`](../claude.md) · Kurulum: [`README.md`](../README.md) · Denetim: [`denetim.md`](./denetim.md) · Veri yönetimi: [`veri-yonetimi.md`](./veri-yonetimi.md)
 
 ## Alınan kararlar
 
 | Konu | Karar |
 |---|---|
-| Yığın | Next.js 16 (App Router, Cache Components) + Supabase (Postgres, Auth, özel Storage), Vercel'de barındırma |
-| Hesap modeli | Tek ortak hesap (öğrenci + aile), kayıt kapalı; veri modelinde kullanıcı ≠ öğrenci profili |
-| PDF okuma | `unpdf` ile koordinat tabanlı, OCR yok, PDF 3. tarafa gönderilmez |
-| Net kuralı | D − Y/4 (örnek raporla doğrulandı); PDF'deki kaynak net saklanır, üzerine yazılmaz |
-| Konu analizi | Edesis raporunda soru bazlı konu verisi var → MVP'ye alındı (`exam_question_results`, `exam_topic_results` görünümü) |
-| "Son 6 sınav" tablosu | Önceki sınavlar **özet kayıt** (`source_kind = history_table`) olarak eklenir; PDF'i sonradan gelirse yükseltilir |
-| AYT | Örnek PDF gelene kadar elle giriş; ders kataloğu ÖSYM test yapısına göre hazır |
-| Dosya sınırı | 4 MB (Vercel 4,5 MB istek sınırı; gerçek rapor ~120 KB) |
-| Hedefe mesafe | Yalnızca ÖSYM eşdeğer sıralamasıyla hesaplanır (deneme sıralaması farklı katılımcı grubu) |
-| Öneri kuralı | `topic-rule-v2`: TYT ve AYT için ayrı son 5 deneme, konu başına ≥ 2 soru, skor = yanlış oranı + 0,7 × boş oranı (+0,2 son denemede kaçırıldıysa), eşik 0,5; kullanıcı önceliği korunur, tamamlanan konu sonraki denemede kaçırılırsa yeniden açılır |
+| Yığın | Next.js 16 + Supabase (Postgres, Auth, Storage, pg_cron/pg_net, Vault), Vercel (Hobby), ücretsiz katmanlar |
+| Hesap modeli | Tek ortak hesap (öğrenci + aile), kayıt kapalı, rol yok; veri modelinde kullanıcı ≠ öğrenci profili |
+| Tasarım (G1, 30.11) | "Optik form": kâğıt zemin, grafit, optik pembesi `#D9436A`, Atkinson Hyperlegible; 4 sekme + Ekle, aile görünümlü Özet ([`tasarim.md`](./tasarim.md)) |
+| PDF okuma | `unpdf`, koordinat tabanlı, OCR yok; PDF üçüncü tarafa gönderilmez. Şablonlar: `edesis-tyt-v1`, `edesis-tyt-ayt-v1` (ayrıştırıcı `edesis-1.1.0`) |
+| İptal edilen soru | Herkes için doğru sayılır (kurumun ders tablosu gibi); konu olarak alınmaz |
+| Net kuralı | D − Y/4; PDF'deki kaynak net saklanır, üzerine yazılmaz |
+| Öneri kuralı | `topic-rule-v2` (TYT/AYT ayrı son 5 deneme, ≥ 2 soru, yanlış + 0,7 × boş) |
+| Bildirim kanalı (03.12) | Yalnızca Web Push (ücretsiz). E-posta şimdilik yok; WhatsApp ücretli servis gerektirir, onay bekler |
+| Faz 4 sırası (G4, 03.12) | Konu haritası → boş/yanlış dengesi → paylaşım bağlantısı → puan bandı → kurum ortalaması → takvim → günlük |
+| Paylaşım bağlantısı (03.12) | 1/7/30 gün (varsayılan 30), yalnızca ilk ad, her an iptal; anahtar yalnızca özetiyle saklanır |
+| Kurum portalı (G2, 03.12) | Sinavza/Edesis'ten otomatik çekme; kimlik bilgisi Vault'ta, Ayarlar'dan yönetilir; sonuçlar asla onaysız kaydedilmez |
 
 ## Aşamalar
 
-| # | Aşama | Durum | Commit |
+### İlk sürüm ve profesyonelleştirme (Ekim–Kasım 2026)
+
+MVP aşamaları 1–6 ve F0–F7: `0d9842e` … `95a202d`. Ayrıntı git geçmişinde.
+
+### v2: denetim, yeniden tasarım, otomatik çekme, bildirimler (Aralık 2026)
+
+| Faz | İçerik | Commit |
+|---|---|---|
+| 0 | Denetim raporu (Lighthouse, güvenlik, UX, ayrıştırıcı riskleri) | `3636cea` |
+| 1a | Giriş tarayıcıdan (gerçek IP'ye deneme sınırı), tüm cihazlardan çıkış | `bc3fc13` |
+| 1b–1c | Optik form kimliği, 4 sekmeli yapı, aile görünümlü Özet, tüm sayfalar | `79e9eee`, `acfca0b` |
+| 1d | PWA (service worker, çevrimdışı), paylaş menüsünden yükleme, adımlı mobil doğrulama, görsel regresyon | `739f2bf`, `4103b99`, `5eab7f4` |
+| 2 | Sinavza araştırması; birleşik TYT+AYT karnesi, iptal sorular; otomatik çekme | `5e94dba`, `0a2630e`, `a9288e5` |
+| 3 | Web Push, kuyruk + yeniden deneme + sessiz saatler, saat başı zamanlayıcı | `7dd6888` |
+| 4a–4c | Konu haritası + plana ekleme; boş/yanlış dengesi; süreli paylaşım bağlantısı | `b818546`, `b989f2c`, `33ee02f` |
+| 5 | Sistem durumu sayfası, son çalışma kaydı, dokümanlar, maliyet özeti | bu commit |
+
+**Doğrulama:**
+- Birim/entegrasyon testleri ve 38 Playwright senaryosu (masaüstü + mobil, axe, taşma) geçiyor.
+- Canlıda 30 senaryo geçiyor.
+- 13 gerçek karne uyarısız okunuyor; netler kurum portalınınkiyle aynı.
+
+## Kullanıcının yapacakları
+
+1. **Sinavza parolasını değiştir.** Kullanıcı adı TC kimlik numarası ve varsayılan parola onunla aynı.
+2. **Vercel ortam değişkenleri** (Production) ekle ve yeniden dağıt:
+   - `SUPABASE_SECRET_KEY`, `CRON_SECRET`
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
+
+   Değerler `.env.local`'da. Vault'taki tetikleyici adresi ve anahtarı zaten kurulu.
+3. **Canlıda bağlan ve aç:** Ayarlar → Kurum portalı → yeni parolayla bağlan. Her aile telefonunda Ayarlar → Bildirimler → "Bu cihazda aç" (iPhone'da önce ana ekrana ekle).
+4. **Kontrol et:** Ayarlar → **Sistem durumu**. Tüm satırlar yeşil olmalı; zamanlayıcı en geç bir saat içinde "son çalışma" gösterir.
+5. **GitHub gizli değişkenleri** (CI'da E2E ve haftalık yedek için): README → CI.
+
+## Riskler
+
+| Risk | Etki | Azaltma |
+|---|---|---|
+| Kurum portalı resmi API değil | Edesis arayüzü değişirse otomatik çekme durur | Senkron hata bildirir, Sistem durumu gösterir; PDF yükleme ve paylaş menüsü yolu her zaman çalışır; resmi yol için Edesis'ten `clientId` istenebilir |
+| Karne biçimi değişikliği | Yeni şablon "bilinmeyen" düşer | Sessiz kayıt yok; uyarı + elle düzeltme; gerçek karne derlemi ve sentetik testler regresyonu yakalar |
+| Kurum karneleri herkese açık CDN'de | Bağlantıyı bilen karneyi indirebilir (Edesis tarafı) | Bizde adresler log'a, veritabanına, bildirime yazılmaz |
+| Tek ortak hesap | Kimin ne yaptığı ayrılmaz | Bilinçli karar; revizyon geçmişi var |
+| Supabase ücretsiz plan duraklatma | 7 gün işlem yoksa durur | Saat başı tetikleyici etkinlik üretir; gerekirse panelden "Restore" |
+| Vercel 60 sn fonksiyon sınırı | Çok sayıda yeni karne tek seferde alınamaz | Çalışma başına 4 karne, kalanı saat başı devam |
+
+## Aylık maliyet
+
+| Kalem | Plan | Kullanım (tahmini) | Maliyet |
 |---|---|---|---|
-| 1 | İskelet: Next.js, Supabase şeması + RLS + özel bucket, giriş/parola sıfırlama, profil kurulumu | ✅ | `0d9842e` |
-| 2 | Edesis PDF ayrıştırıcı, ligatür çözümü, tutarlılık kontrolleri, altın test | ✅ | `47021ad` |
-| 3 | İçe aktarma akışı: yükleme API, doğrulama ekranı, mükerrer kontrolü, `confirm_import` RPC, özet kayıtlar, elle giriş | ✅ | `965b491` |
-| 4 | Dashboard, Sınavlarım, sınav ayrıntısı/düzenleme/silme, karşılaştırma, ders analizi, API uçları | ✅ | `b65714f` |
-| 5 | Konular + öneriler, hedefler | ✅ | `f304827` |
-| 6 | Ayarlar, güvenlik başlıkları, E2E senaryoları, dokümanlar | ✅ | `c2c924c` |
-| — | **Profesyonelleştirme (Kasım 2026)** | | |
-| F0 | Next 16.4.6 (kritik açıklar), CSP, açık yönlendirme, env doğrulaması | ✅ | `115a17c` |
-| F1 | Veri bütünlüğü: 1000 satır sınırı, düzenleme kaybı, öneri önceliği, elle AYT toplamı, kısıtlar, indeksler, saklama (pg_cron) | ✅ | `3e8fbd8` |
-| F2 | Tasarım sistemi: font düzeltmesi, indigo palet, koyu tema, tipografi, dokunma hedefleri, PWA, iskeletler | ✅ | `d36c9ad` |
-| F3 | Mobil: alt menü, kart görünümleri, filtre paneli, mobil doğrulama ekranı, onaylı silme, grafikler | ✅ | `465d5dc` |
-| F4–F5 | Yeni genel bakış, içgörüler + YKS geri sayımı, ders net hedefleri, haftalık plan, veli PDF raporu | ✅ | `ee39266`, `77ea251` |
-| F6 | E2E yeniden yazıldı (masaüstü + mobil, axe, taşma), servis testleri, kapsam ölçümü | ✅ | `32c283d` |
-| F7 | CI, Dependabot, yedekleme iş akışı, instrumentation, Vercel ayarları, Supabase parola sıkılaştırma | ✅ (yayın bekliyor) | — |
-| 7 | AYT PDF şablonu | ⏳ Örnek AYT PDF bekleniyor | — |
+| Vercel | Hobby | Ayda ~720 zamanlayıcı çağrısı + gezinme; sınırların çok altında | 0 ₺ |
+| Supabase | Free | DB < 50 MB, karneler ~25 MB/yıl (1 GB sınırı), pg_cron/pg_net/Vault dahil | 0 ₺ |
+| Web Push | Tarayıcı push servisleri | Haftada birkaç bildirim | 0 ₺ |
+| Kurum portalı | Öğrenci hesabı | Günde birkaç istek | 0 ₺ |
+| **Toplam** | | | **0 ₺/ay** |
 
-Doğrulama durumu: 135 birim/entegrasyon testi geçiyor (16'sı özel PDF olmadığı için atlanıyor), 22 Playwright senaryosu
-masaüstü ve mobilde geçiyor, lint/tip/derleme temiz, üretim bağımlılıklarında açık yok. Şifre sıfırlama akışı canlı
-projede uçtan uca denendi.
+**Ücretli olabilecekler (onay gerekir):**
+- **WhatsApp bildirimi:** Meta Cloud API ya da Twilio; konuşma/mesaj başına ücret ve işletme doğrulaması.
+- **Supabase Pro ($25/ay):** Duraklatmasız çalışma, günlük yedek, nokta geri yükleme.
+- **Vercel Pro ($20/ay):** Daha uzun fonksiyon süresi; ticari kullanım.
+- **Alan adı:** Yıllık birkaç yüz ₺.
+- **Sentry:** Ücretsiz katman yeterli (isteğe bağlı).
 
-## Kullanıcının yapacakları (sırayla)
+## Sıradaki işler
 
-1. **Vercel:** vercel.com'da GitHub reposunu içe aktar, üç ortam değişkenini gir (README → Vercel'e dağıtım), üretim
-   adresini Supabase *Site URL* / *Redirect URLs*'e ekle (adres belli olunca bu adımı ben de yapabilirim).
-2. **GitHub gizli değişkenleri** (Settings → Secrets and variables → Actions): `NEXT_PUBLIC_SUPABASE_URL`,
-   `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `E2E_EMAIL`, `E2E_PASSWORD` (CI'da E2E için); `SUPABASE_DB_URL`,
-   `BACKUP_PASSPHRASE` (haftalık yedek için).
-3. **Örnek PDF'i** `tests/fixtures/private/` klasörüne kopyala (atlanan 16 test + PDF E2E senaryosu çalışır).
-4. Supabase ücretsiz planı 7 gün işlem olmayınca projeyi duraklatır; düzenli kullanımda sorun olmaz, uzun aradan sonra
-   panelden "Restore" gerekir.
-
-## Kaldığımız yerden devam — sıradaki işler
-
-1. **Yayın:** Vercel adresi belli olunca Supabase URL ayarları, CSP'nin üretimde kontrolü (`curl -I`), ilk gerçek
-   kullanım turu.
-2. **Örnek PDF ile:** ayrıştırıcıyı `extractPages` / `parseEdesisPages` olarak ayırıp anonimleştirilmiş JSON fixture
-   üret; atlanan testler CI'da da çalışsın. `lib/` kapsamı şu an %53 — açığın çoğu bu ayrıştırıcı.
-3. **Geri yükleme provası:** ilk yedek artifact'ı ile `docs/veri-yonetimi.md` prosedürü (yerelde pg_dump/Docker yok).
-4. **Aşama 7 — AYT:** örnek AYT PDF'i gelince eşlemeler ve altın test.
-5. Görsel regresyon (`toHaveScreenshot`) — demo verisi sabitlendikten sonra.
+1. **Faz 4 kalanı:** tahmini YKS puan bandı, kurum ortalamasıyla kıyas (karnedeki "ORT"), deneme takvimi + `.ics`, çalışma günlüğü.
+2. **Karne biçimleri:** Yalnızca AYT'nin girildiği karne ve EA/SÖZ öğrencisinin karnesi gelince derleme eklenmeli.
+3. **Bildirim kanalları (G3):** E-posta (Resend ücretsiz) ya da WhatsApp (ücretli), kullanıcı isterse.
+4. **Geri yükleme provası:** İlk yedekle `veri-yonetimi.md` prosedürü.
 
 ## Açık sorular
 
-- PDF'deki "ORT" sütunu genel mi kurum ortalaması? (Arayüzde nötr "Ortalama" olarak gösteriliyor.)
-- Farklı deneme yayınlarında Edesis rapor şablonu aynı mı?
-- 2027 YKS tarihi ÖSYM tarafından açıklanınca Ayarlar'dan girilmeli (şimdilik Haziran'ın 3. cumartesisi tahmini).
+- Karnedeki "ORT" sütunu genel mi, kurum ortalaması mı? (Kurum ortalamasıyla kıyas maddesi buna bağlı.)
+- 2027 YKS tarihi ÖSYM'ce açıklanınca Ayarlar'dan girilmeli (şimdilik tahmini).
