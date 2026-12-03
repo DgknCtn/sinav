@@ -10,6 +10,8 @@ import { PageHeader } from "@/components/app/page-header";
 import { Delta } from "@/components/common/status-text";
 import { parseFilters } from "@/lib/analytics/filters";
 import { applyFilters, subjectStats } from "@/lib/analytics/series";
+import { attemptBalance } from "@/lib/analytics/attempts";
+import { AttemptBalanceView } from "@/components/subjects/attempt-balance";
 import { requireProfile } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
 import { loadExamsWithSubjects } from "@/lib/data/exams";
@@ -41,6 +43,7 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/analiz/
   const exams = applyFilters(all, { ...filters, type });
   const stats = subjectStats(exams, type);
   const leaves = stats.filter((s) => childrenOf(s.code).length === 0);
+  const balance = attemptBalance(exams, type);
 
   return (
     <>
@@ -108,6 +111,18 @@ export default async function SubjectsPage({ searchParams }: PageProps<"/analiz/
           </div>
         </CardContent>
       </Card>
+
+      {balance ? (
+        <Card className="mb-6">
+          <CardHeader>
+            <CardTitle>Boş ve yanlış dengesi</CardTitle>
+            <CardDescription>Süre yönetimi ve tahmin alışkanlığı: boş bırakılan ve yanlış işaretlenen soruların payı.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AttemptBalanceView data={balance} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         {leaves.map((s) => (

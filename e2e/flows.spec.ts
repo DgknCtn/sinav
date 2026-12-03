@@ -79,6 +79,10 @@ test("öneriden haftalık plan ve görev tamamlama", async ({ page }) => {
     const res = await page.request.post("/api/exams", { data: { draft: tytDraft(`E2E Deneme ${i + 1}`, date), allowDuplicate: true } });
     expect(res.status(), await res.text()).toBe(201);
   }
+  await page.goto("/analiz/dersler");
+  await expect(page.getByText("Boş ve yanlış dengesi", { exact: true })).toBeVisible();
+  await expect(page.getByText("Yanlışların götürdüğü")).toBeVisible();
+
   await page.goto("/analiz/konular");
   await expect(page.getByRole("heading", { name: "Matematik" })).toBeVisible(); // konu haritası
   // Tek dokunuşla plana ekleme; eklenince "Planda" olur
