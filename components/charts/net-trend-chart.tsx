@@ -28,11 +28,14 @@ export function NetTrendChart({
   series,
   height,
   caption,
+  linkable = true,
 }: {
   data: TrendDatum[];
   series: TrendSeries[];
   height?: number;
   caption: string;
+  /** false: sınav ayrıntısına gidilmez (ör. oturumsuz paylaşılan rapor) */
+  linkable?: boolean;
 }) {
   const router = useRouter();
   const compact = useIsCompact();
@@ -63,7 +66,7 @@ export function NetTrendChart({
 
   const open = (i: number) => {
     const d = data[i];
-    if (d) router.push(`/exams/${d.examId}`);
+    if (d && linkable) router.push(`/exams/${d.examId}`);
   };
 
   const renderDot = (color: string) =>
@@ -114,7 +117,7 @@ export function NetTrendChart({
           ) : null}
         </ul>
       )}
-      <div style={{ height: height ?? (compact ? 220 : 260) }} role="img" aria-label={caption} className="cursor-pointer">
+      <div style={{ height: height ?? (compact ? 220 : 260) }} role="img" aria-label={caption} className={linkable ? "cursor-pointer" : undefined}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={data}
@@ -197,10 +200,14 @@ export function NetTrendChart({
         columns={["Tarih", "Sınav", ...series.map((s) => s.label)]}
         rows={data.map((d) => [
           formatDate(d.date),
-          <Link key="n" href={`/exams/${d.examId}`} className="underline-offset-4 hover:underline">
-            {d.name}
-            {d.partial ? " (özet)" : ""}
-          </Link>,
+          linkable ? (
+            <Link key="n" href={`/exams/${d.examId}`} className="underline-offset-4 hover:underline">
+              {d.name}
+              {d.partial ? " (özet)" : ""}
+            </Link>
+          ) : (
+            `${d.name}${d.partial ? " (özet)" : ""}`
+          ),
           ...series.map((s) => formatNet(d[s.key] as number | null)),
         ])}
       />

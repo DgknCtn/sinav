@@ -25,7 +25,7 @@ export function ReportDownload() {
             aria-checked={days === p.days}
             onClick={() => setDays(p.days)}
             className={cn(
-              "h-9 flex-1 rounded-md px-3 text-sm text-muted-foreground md:h-8",
+              "h-11 flex-1 rounded-md px-3 text-sm whitespace-nowrap text-muted-foreground md:h-9",
               days === p.days && "bg-background font-medium text-foreground shadow-sm",
             )}
           >

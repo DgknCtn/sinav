@@ -82,6 +82,9 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Paylaşılan rapor sayfaları cihazda saklanmaz (bağlantı iptal edilince erişim bitmeli)
+  if (request.mode === "navigate" && url.pathname.startsWith("/r/")) return;
+
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)

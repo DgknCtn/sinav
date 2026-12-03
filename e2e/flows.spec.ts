@@ -117,6 +117,43 @@ test("veli raporu PDF olarak iner", async ({ page }) => {
   expect((await res.body()).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
+test("paylaşılan rapor: oturumsuz açılır, yalnızca ilk ad görünür, iptal edilince kapanır", async ({ page, browser }) => {
+  await ensureProfile(page);
+  const res = await page.request.post("/api/exams", { data: { draft: tytDraft("Paylaşım Denemesi", "2026-11-01"), allowDuplicate: true } });
+  expect(res.status()).toBe(201);
+
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Paylaşılabilir bağlantı oluştur" }).click();
+  const field = page.getByLabel("Bağlantı (yalnızca şimdi gösterilir)");
+  await expect(field).toHaveValue(/\/r\/[A-Za-z0-9_-]{43}$/);
+  const url = new URL(await field.inputValue());
+
+  // Oturumsuz ziyaretçi
+  const visitor = await browser.newContext();
+  const v = await visitor.newPage();
+  const shared = await v.goto(url.pathname);
+  expect(shared?.status()).toBe(200);
+  expect(shared?.headers()["referrer-policy"]).toBe("no-referrer");
+  await expect(v.getByRole("heading", { level: 1 })).toContainText("gidişatı");
+  await expect(v.getByRole("heading", { level: 1 })).not.toContainText("Öğrenci"); // soyad/ikinci ad yok
+  await expect(v.getByText("Paylaşım Denemesi").first()).toBeVisible();
+  // Uygulama içine bağlantı yok
+  expect(await v.locator('a[href^="/exams"], a[href="/settings"]').count()).toBe(0);
+
+  await page.reload();
+  await expect(page.getByText("1 kez açıldı")).toBeVisible();
+  await page.getByRole("button", { name: /tarihli bağlantıyı iptal et/ }).click();
+  await expect(page.getByText("Açık bağlantılar")).toBeHidden();
+
+  // İptal edilen bağlantı veri göstermez (üretimde akış nedeniyle HTTP 200 kalabilir; içerik "bulunamadı")
+  await v.goto(url.pathname);
+  await expect(v.getByText("Bu bağlantı açılamıyor")).toBeVisible();
+  await expect(v.getByText("Paylaşım Denemesi")).toHaveCount(0);
+  await v.goto("/r/kisa");
+  await expect(v.getByText("Bu bağlantı açılamıyor")).toBeVisible();
+  await visitor.close();
+});
+
 test("bildirim tercihleri kaydedilir", async ({ page }) => {
   await ensureProfile(page);
   await page.goto("/settings");

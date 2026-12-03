@@ -55,6 +55,15 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       // Service worker her açılışta yenisi var mı diye kontrol edilir
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }] },
+      // Paylaşılan rapor: adresteki anahtar başka siteye (Referer) gitmesin, önbelleğe ve arama motoruna girmesin
+      {
+        source: "/r/:token",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
     ];
   },
   turbopack: {

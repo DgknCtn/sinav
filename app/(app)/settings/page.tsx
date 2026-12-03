@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/app/page-header";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { ReportDownload } from "@/components/report/report-download";
+import { ShareLinks } from "@/components/report/share-links";
+import { isActive, listShares } from "@/lib/share/service";
 import { DeleteAllDataForm, ProfileForm } from "@/components/settings/settings-forms";
 import { NotificationSettings } from "@/components/settings/notification-settings";
 import { signOutEverywhere } from "@/lib/auth/actions";
@@ -14,12 +16,14 @@ export const metadata: Metadata = { title: "Ayarlar" };
 
 export default async function SettingsPage() {
   const { supabase, profile, email } = await requireProfile();
-  const [{ count: examCount }, { count: docCount }, { data: prefs }, { data: devices }] = await Promise.all([
+  const [{ count: examCount }, { count: docCount }, { data: prefs }, { data: devices }, shares] = await Promise.all([
     supabase.from("exams").select("id", { count: "exact", head: true }).eq("student_profile_id", profile.id),
     supabase.from("uploaded_documents").select("id", { count: "exact", head: true }).eq("student_profile_id", profile.id),
     supabase.from("notification_prefs").select("events, quiet_start, quiet_end").eq("student_profile_id", profile.id).maybeSingle(),
     supabase.from("push_subscriptions").select("id, device_label, created_at, last_success_at").order("created_at"),
+    listShares({ supabase, profileId: profile.id }),
   ]);
+  const now = new Date();
 
   return (
     <>
@@ -69,7 +73,17 @@ export default async function SettingsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <ReportDownload />
+            <div className="space-y-6">
+              <ReportDownload />
+              <div className="space-y-2 border-t pt-4">
+                <h3 className="text-sm font-semibold">Bağlantıyla paylaş</h3>
+                <p className="text-sm text-muted-foreground">
+                  Öğretmene ya da aile büyüklerine WhatsApp&apos;tan gönderilebilen, giriş gerektirmeyen salt okunur sayfa. Yalnızca
+                  öğrencinin ilk adı görünür; süre dolunca ya da iptal edince kapanır.
+                </p>
+                <ShareLinks active={shares.filter((s) => isActive(s, now))} />
+              </div>
+            </div>
           </CardContent>
         </Card>
 
