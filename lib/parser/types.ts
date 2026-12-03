@@ -105,7 +105,7 @@ export type Confidence = "high" | "medium" | "low";
 
 export type ParseResult = {
   parserVersion: string;
-  template: "edesis-tyt-v1" | "edesis-generic" | "unknown";
+  template: "edesis-tyt-v1" | "edesis-tyt-ayt-v1" | "edesis-generic" | "unknown";
   draft: ExamDraft;
   /** Alan yolu → teknik eşleştirme güveni (doğruluk olasılığı değildir). */
   confidence: Record<string, Confidence>;

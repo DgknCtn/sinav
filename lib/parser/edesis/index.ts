@@ -1,6 +1,8 @@
 import { computeNet } from "@/lib/domain/net";
 import { parseTrDate, parseTrInt, parseTrNumber } from "@/lib/domain/numbers";
+import { inferAytScoreType } from "@/lib/import/manual";
 import {
+  mapAytGroup,
   mapPdfSubject,
   mapTopicSectionSubject,
   SUBJECT_BY_CODE,
@@ -28,7 +30,7 @@ import {
   type SubjectRow,
 } from "../types";
 
-export const PARSER_VERSION = "edesis-1.0.0";
+export const PARSER_VERSION = "edesis-1.1.0";
 
 /** Başlık karşılaştırması için Türkçe karakterleri sadeleştirir: "SİNİF" → "SINIF" */
 function plain(s: string): string {
@@ -79,6 +81,22 @@ const HEADER_LABELS: Record<string, "name" | "number" | "exam_name" | "booklet" 
   SINIF: "class",
 };
 
+const isHeaderLabel = (c: Cell) => Boolean(HEADER_LABELS[plain(c.text)]);
+
+/**
+ * Etiketin yanında değer yoksa (uzun sınav adı iki satıra bölünüp etiketin üstünden
+ * başlar), ±9 pt içindeki satırlardan etiket ile bir sonraki etiket arasındaki hücreler alınır.
+ */
+function wrappedValue(lines: Line[], line: Line, label: Cell, nextLabel: Cell | undefined): string | null {
+  const right = nextLabel ? nextLabel.x - 2 : Infinity;
+  const parts = lines
+    .filter((l) => Math.abs(l.y - line.y) <= 9)
+    .flatMap((l) => l.cells.map((c) => ({ c, y: l.y })))
+    .filter(({ c }) => c.x >= label.x2 + 2 && c.x < right && !isHeaderLabel(c))
+    .sort((a, b) => a.y - b.y || a.c.x - b.c.x);
+  return parts.length ? squish(parts.map(({ c }) => c.text).join(" ")) : null;
+}
+
 function parseHeader(lines: Line[], ctx: Ctx) {
   const { draft, confidence } = ctx;
   if (lines[0]) draft.student.institution = squish(lineText(lines[0]));
@@ -88,8 +106,8 @@ function parseHeader(lines: Line[], ctx: Ctx) {
       const field = HEADER_LABELS[plain(cell.text)];
       if (!field) return;
       const next = line.cells[i + 1];
-      if (!next || HEADER_LABELS[plain(next.text)]) return;
-      const value = squish(next.text);
+      const value = next && !isHeaderLabel(next) ? squish(next.text) : wrappedValue(lines, line, cell, next);
+      if (!value) return;
       switch (field) {
         case "name":
           draft.student.name = value;
@@ -104,7 +122,8 @@ function parseHeader(lines: Line[], ctx: Ctx) {
           draft.exam.booklet = value;
           break;
         case "exam_name":
-          draft.exam.exam_name = cleanExamName(value);
+          // Birleşik karnede "AYT: … / TYT: …" önekleri
+          draft.exam.exam_name = cleanExamName(value.replace(/^(TYT|AYT)\s*:\s*/i, ""));
           confidence["exam.exam_name"] = "high";
           break;
         case "date": {
@@ -161,7 +180,6 @@ function fillCounts(row: SubjectRow, path: string, ctx: Ctx) {
 }
 
 function parseSubjects(lines: Line[], ctx: Ctx): ExamType | null {
-  const { draft } = ctx;
   const headerIdx = findLine(lines, (t) => t.includes("SORU") && t.includes("DOGRU") && t.includes("NET"));
   if (headerIdx < 0) {
     ctx.warnings.push("Ders analizi tablosu bulunamadı.");
@@ -172,7 +190,6 @@ function parseSubjects(lines: Line[], ctx: Ctx): ExamType | null {
     .filter((c): c is { key: CountKey; center: number; x: number } => Boolean(c.key));
   const firstValueX = Math.min(...columns.map((c) => c.x));
 
-  type RawRow = { label: string; values: Partial<Record<CountKey, string>> };
   const raw: RawRow[] = [];
   for (let i = headerIdx + 1; i < lines.length; i++) {
     const cells = lines[i].cells;
@@ -188,6 +205,14 @@ function parseSubjects(lines: Line[], ctx: Ctx): ExamType | null {
     if (plain(label) === "TOPLAM") break;
   }
 
+  return buildSubjectRows(raw, ctx);
+}
+
+type RawRow = { label: string; values: Partial<Record<CountKey, string>> };
+
+/** Ham ders satırlarından tür, grup/alt ders ilişkileri, toplam ve güven düzeylerini kurar. */
+function buildSubjectRows(raw: RawRow[], ctx: Ctx): ExamType | null {
+  const { draft } = ctx;
   const type = detectExamType(raw.map((r) => r.label));
   draft.exam.exam_type = type;
   ctx.confidence["exam.exam_type"] = type ? "high" : "low";
@@ -260,12 +285,100 @@ function parseSubjects(lines: Line[], ctx: Ctx): ExamType | null {
   return type;
 }
 
+const NUM = /^-?\d+(?:,\d+)?$/;
+
+/** Hücredeki sayıları konumlarıyla ayırır: "29,50 24,63" iki ayrı değerdir. */
+function numberTokens(cell: Cell): { text: string; x: number; int: boolean }[] {
+  const out: { text: string; x: number; int: boolean }[] = [];
+  const width = cell.x2 - cell.x;
+  for (const m of cell.text.matchAll(/\S+/g)) {
+    if (!NUM.test(m[0])) return [];
+    out.push({ text: m[0], x: cell.x + (width * (m.index ?? 0)) / Math.max(1, cell.text.length), int: !m[0].includes(",") });
+  }
+  return out;
+}
+
+/** Yakın x değerlerini kümeler (sütun merkezleri). */
+function clusterX(xs: number[], tol = 8): number[] {
+  const sorted = [...xs].sort((a, b) => a - b);
+  const groups: number[][] = [];
+  for (const x of sorted) {
+    const g = groups.at(-1);
+    if (g && x - g.at(-1)! <= tol) g.push(x);
+    else groups.push([x]);
+  }
+  return groups.map((g) => g.reduce((a, b) => a + b, 0) / g.length);
+}
+
+/**
+ * "TYT DERS ANALİZİ | AYT DERS ANALİZİ" yan yana olan birleşik karnenin AYT sütunu.
+ * Sütun başlıkları tek hücrede ("SORU DOĞRU YANLIŞ BOŞ") olduğundan sütunlar değerlerin
+ * konumundan çıkarılır; iki satıra bölünmüş ders adları ("AYT-" / "MATEMATİK") değer
+ * satırına birleştirilir.
+ */
+function parseCombinedAyt(lines: Line[], ctx: Ctx): ExamType | null {
+  const headerIdx = findLine(lines, (t) => t.includes("SORU") && t.includes("NET"));
+  const header = lines[headerIdx];
+  const ders = header?.cells.filter((c) => plain(c.text) === "DERS") ?? [];
+  const ort = header?.cells.find((c) => plain(c.text) === "ORT");
+  if (ders.length < 2 || !ort) {
+    ctx.warnings.push("AYT ders analizi tablosu bulunamadı.");
+    return null;
+  }
+  const boundary = (ort.x2 + ders[1].x) / 2;
+
+  type Row = { y: number; label: string; nums: ReturnType<typeof numberTokens> };
+  const rows: Row[] = lines.slice(headerIdx + 1).flatMap((l) => {
+    const cells = l.cells.filter((c) => c.x >= boundary);
+    if (!cells.length) return [];
+    const nums = cells.flatMap(numberTokens);
+    const label = squish(cells.filter((c) => numberTokens(c).length === 0).map((c) => c.text).join(" "));
+    return [{ y: l.y, label, nums }];
+  });
+
+  const intCols = clusterX(rows.flatMap((r) => r.nums.filter((n) => n.int).map((n) => n.x)));
+  if (intCols.length !== 4) {
+    ctx.warnings.push("AYT ders tablosunun sütunları ayırt edilemedi; lütfen değerleri kontrol edin.");
+    return null;
+  }
+  const INT_KEYS = ["question_count", "correct_count", "incorrect_count", "blank_count"] as const;
+
+  const used = new Set<Row>();
+  const raw: RawRow[] = [];
+  for (const r of rows) {
+    if (!r.nums.length) continue;
+    let label = r.label;
+    if (!label) {
+      const parts = rows.filter((o) => !o.nums.length && !used.has(o) && Math.abs(o.y - r.y) <= 7).sort((a, b) => a.y - b.y);
+      parts.forEach((p) => used.add(p));
+      label = parts.reduce((acc, p) => (acc.endsWith("-") ? acc + p.label : squish(`${acc} ${p.label}`)), "");
+    }
+    const values: RawRow["values"] = {};
+    for (const n of r.nums.filter((n) => n.int)) {
+      const i = intCols.reduce((best, c, ci) => (Math.abs(c - n.x) < Math.abs(intCols[best] - n.x) ? ci : best), 0);
+      values[INT_KEYS[i]] = n.text;
+    }
+    const decimals = r.nums.filter((n) => !n.int);
+    if (decimals[0]) values.net = decimals[0].text;
+    if (decimals[1]) values.reference_avg = decimals[1].text;
+    raw.push({ label, values });
+    if (plain(label) === "TOPLAM") break;
+  }
+  return buildSubjectRows(raw, ctx);
+}
+
+/** Birleşik karnenin başlığında "AYT: <ad>" hücresi. */
+function aytExamName(lines: Line[]): string | null {
+  for (const l of lines) for (const c of l.cells) if (/^AYT\s*:/i.test(c.text.trim())) return cleanExamName(c.text.replace(/^AYT\s*:\s*/i, ""));
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Puan ve sıralamalar
 // ---------------------------------------------------------------------------
 type RankKey = "score" | "rank_general" | "rank_institution" | "rank_branch" | "rank_class";
 
-function parseScores(lines: Line[], ctx: Ctx) {
+function parseScores(lines: Line[], ctx: Ctx, preferred: string | null) {
   const { draft } = ctx;
   const headerIdx = findLine(lines, (t) => t.includes("PUANTURU"));
   if (headerIdx < 0) {
@@ -329,8 +442,10 @@ function parseScores(lines: Line[], ctx: Ctx) {
     draft.scores.push(row);
   }
 
+  // AYT sınavına TYT puan satırı ait değildir (birleşik karnede ikisi birlikte gelir)
+  if (draft.exam.exam_type === "AYT") draft.scores = draft.scores.filter((s) => s.score_type !== "TYT");
   const primary =
-    draft.scores.find((s) => s.score_type === draft.exam.exam_type) ?? draft.scores[0];
+    draft.scores.find((s) => s.score_type === (preferred ?? draft.exam.exam_type)) ?? draft.scores[0];
   if (primary) {
     Object.assign(draft.exam, {
       score: primary.score,
@@ -355,6 +470,13 @@ function parseHistory(lines: Line[], ctx: Ctx, type: ExamType | null) {
   const { draft } = ctx;
   const headerIdx = findLine(lines, (t) => t.includes("SINAVADI") && t.includes("TARIHI"));
   if (headerIdx < 0) return;
+  // AYT: sütunlar başlıktan okunur ("EDE-SOS", "SOS-2", "AYT-MAT", "AYT-FEN"); öğrencinin testlerine göre değişir
+  const headerCells = lines[headerIdx].cells;
+  const nameIdx = headerCells.findIndex((c) => plain(c.text) === "SINAVADI");
+  const aytColumns =
+    type === "AYT"
+      ? headerCells.slice(nameIdx + 1).filter((c) => !["TNET", "SIRKAT"].includes(plain(c.text))).map((c) => mapAytGroup(c.text))
+      : [];
 
   for (let i = headerIdx + 1; i < lines.length; i++) {
     const cells = lines[i].cells;
@@ -374,8 +496,9 @@ function parseHistory(lines: Line[], ctx: Ctx, type: ExamType | null) {
     const valueTokens = rankMatch ? tokens.slice(0, -2) : tokens.slice(0, -1);
 
     const subjectNets: Record<string, number | null> = {};
-    if (type === "TYT" && valueTokens.length === TYT_HISTORY_COLUMNS.length) {
-      TYT_HISTORY_COLUMNS.forEach((code, idx) => {
+    const columns = type === "TYT" ? TYT_HISTORY_COLUMNS : aytColumns;
+    if (columns.length && valueTokens.length === columns.length) {
+      columns.forEach((code, idx) => {
         if (code) subjectNets[code] = parseTrNumber(valueTokens[idx]);
       });
     } else if (valueTokens.length > 0) {
@@ -427,6 +550,8 @@ type AnswerKey = "DC" | "OC" | "SO" | "CZM";
 
 function parseTopics(pages: PageText[], ctx: Ctx, type: ExamType) {
   const { draft } = ctx;
+  // Bölüm sütun ve sayfa sonunda bitmeyebilir: sonraki sütunun ilk soruları başlıksız devam eder
+  let subject: string | null = null;
   for (const page of pages) {
     const lines = toLines(page.items);
     const titleIdx = findLine(lines, (t) => t.includes("KONUANALIZI"));
@@ -460,7 +585,6 @@ function parseTopics(pages: PageText[], ctx: Ctx, type: ExamType) {
 
     for (const g of groups) {
       const groupLines = toLines(bodyItems.filter((it) => it.x >= g.start && it.x < g.end));
-      let subject: string | null = null;
       for (const line of groupLines) {
         const first = line.cells[0];
         const qNo = parseTrInt(first.text);
@@ -488,8 +612,11 @@ function parseTopics(pages: PageText[], ctx: Ctx, type: ExamType) {
         const rawLabel = squish(topicCells.map((c) => c.text).join(" "));
         const correctAnswer = answers.DC || null;
         const studentAnswer = answers.OC || null;
+        // İptal edilen soru herkes için doğru sayılır (ders tablosu da böyle sayar); konusu yoktur
+        const cancelled = plain(rawLabel) === "IPTAL";
         let outcome: QuestionRow["outcome"];
-        if (answers.SO === "+") outcome = "correct";
+        if (cancelled) outcome = "correct";
+        else if (answers.SO === "+") outcome = "correct";
         else if (answers.SO === "-" || answers.SO === "−") outcome = "wrong";
         else if (!studentAnswer) outcome = "blank";
         else outcome = studentAnswer === correctAnswer ? "correct" : "wrong";
@@ -498,7 +625,7 @@ function parseTopics(pages: PageText[], ctx: Ctx, type: ExamType) {
           subject_code: subject,
           question_no: qNo,
           source_topic_label: rawLabel ? rawLabel.replace(/\u0000/g, "?") : null,
-          topic_name: rawLabel ? resolveLigatures(rawLabel) : null,
+          topic_name: rawLabel && !cancelled ? resolveLigatures(rawLabel) : null,
           correct_answer: correctAnswer,
           student_answer: studentAnswer,
           outcome,
@@ -511,16 +638,23 @@ function parseTopics(pages: PageText[], ctx: Ctx, type: ExamType) {
 // ---------------------------------------------------------------------------
 
 export async function parseEdesisPdf(data: Uint8Array): Promise<ParseResult> {
-  const pages = await extractPages(data);
+  return parseEdesisPages(await extractPages(data));
+}
+
+/** Metin katmanı çıkarılmış sayfalardan ayrıştırma (testlerde sentetik sayfalarla da kullanılır). */
+export function parseEdesisPages(pages: PageText[]): ParseResult {
   const ctx: Ctx = { draft: emptyDraft(), confidence: {}, warnings: [] };
   const { draft } = ctx;
 
   const page1 = toLines(pages[0].items);
   const dersIdx = findLine(page1, (t) => t === "DERSANALIZI");
+  // Birleşik karne: TYT ve AYT ders analizleri yan yana; bu içe aktarma AYT sınavıdır
+  const combinedIdx = findLine(page1, (t) => t.includes("TYTDERSANALIZI") && t.includes("AYTDERSANALIZI"));
   const puanIdx = findLine(page1, (t) => t.startsWith("PUANVESIRALAMALAR"));
   const sonIdx = findLine(page1, (t) => /^SON\d+SINAVIN/.test(t));
+  const combined = dersIdx < 0 && combinedIdx >= 0;
 
-  if (dersIdx < 0) {
+  if (dersIdx < 0 && !combined) {
     return {
       parserVersion: PARSER_VERSION,
       template: "unknown",
@@ -532,10 +666,23 @@ export async function parseEdesisPdf(data: Uint8Array): Promise<ParseResult> {
     };
   }
 
-  parseHeader(page1.slice(0, dersIdx), ctx);
+  const tableIdx = combined ? combinedIdx : dersIdx;
+  parseHeader(page1.slice(0, tableIdx), ctx);
+  if (combined) {
+    const name = aytExamName(page1.slice(0, tableIdx));
+    if (name) draft.exam.exam_name = name;
+  }
   const subjectsEnd = puanIdx > 0 ? puanIdx : sonIdx > 0 ? sonIdx : page1.length;
-  const type = parseSubjects(page1.slice(dersIdx + 1, subjectsEnd), ctx);
-  if (puanIdx > 0) parseScores(page1.slice(puanIdx + 1, sonIdx > 0 ? sonIdx : page1.length), ctx);
+  const type = combined
+    ? parseCombinedAyt(page1.slice(tableIdx + 1, subjectsEnd), ctx)
+    : parseSubjects(page1.slice(dersIdx + 1, subjectsEnd), ctx);
+  // AYT puan türü girilen testlerden çıkarılır (SAY: Matematik + Fen …)
+  const taken = draft.subjects
+    .filter((r) => r.is_group_total && r.subject_code && (r.correct_count ?? 0) + (r.incorrect_count ?? 0) > 0)
+    .map((r) => r.subject_code!);
+  const preferred = type === "AYT" ? inferAytScoreType(taken) : type;
+  if (type === "AYT" && preferred) draft.exam.score_type = preferred;
+  if (puanIdx > 0) parseScores(page1.slice(puanIdx + 1, sonIdx > 0 ? sonIdx : page1.length), ctx, preferred);
   else ctx.warnings.push("Puan ve sıralama bilgisi bu PDF'de bulunamadı.");
   if (sonIdx > 0) parseHistory(page1.slice(sonIdx + 1), ctx, type);
 
@@ -547,10 +694,16 @@ export async function parseEdesisPdf(data: Uint8Array): Promise<ParseResult> {
   }
 
   if (type) parseTopics(pages, ctx, type);
+  if (type === "AYT") {
+    // Konu analizi tüm AYT testlerini listeler; öğrencinin girmediği testlerin (ör. SAY
+    // öğrencisinde Edebiyat) boş soruları konu analizine "boş" olarak girmesin
+    const inExam = new Set(draft.subjects.map((r) => r.subject_code).filter(Boolean));
+    draft.questions = draft.questions.filter((q) => inExam.has(q.subject_code));
+  }
   if (type && draft.questions.length === 0) {
     ctx.warnings.push("Bu sınav raporunda konu bazlı sonuç bulunamadı.");
   }
-  if (type === "AYT") {
+  if (type === "AYT" && !combined) {
     ctx.warnings.push(
       "AYT rapor şablonu henüz örnek bir PDF ile doğrulanmadı; lütfen tüm alanları dikkatle kontrol edin.",
     );
@@ -558,7 +711,7 @@ export async function parseEdesisPdf(data: Uint8Array): Promise<ParseResult> {
 
   return {
     parserVersion: PARSER_VERSION,
-    template: type === "TYT" ? "edesis-tyt-v1" : "edesis-generic",
+    template: combined ? "edesis-tyt-ayt-v1" : type === "TYT" ? "edesis-tyt-v1" : "edesis-generic",
     draft,
     confidence: ctx.confidence,
     warnings: [...new Set(ctx.warnings)],

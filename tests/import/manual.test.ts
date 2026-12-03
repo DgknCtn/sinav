@@ -63,4 +63,19 @@ describe("onay yükü", () => {
     expect(p.questions[0]).toMatchObject({ topic_id: "t1", topic_name: null });
     expect(p.questions[1]).toMatchObject({ topic_id: null, topic_name: "Ses Bilgisi" });
   });
+
+  it("iptal edilen soru, aynı adda konu olsa bile hiçbir konuya bağlanmaz", () => {
+    const d = manualDraft("TYT");
+    d.questions = [
+      { subject_code: "TYT_MAT_M", question_no: 18, source_topic_label: "İPTAL", topic_name: null, correct_answer: null, student_answer: null, outcome: "correct" },
+    ];
+    const p = buildConfirmPayload({
+      draft: d,
+      original: null,
+      sourceKind: "pdf",
+      options: { historyRows: [], upgradeExamId: null },
+      topics: [{ id: "t9", subject_code: "TYT_MAT_M", name: "İPTAL", aliases: [] }],
+    });
+    expect(p.questions[0]).toMatchObject({ topic_id: null, topic_name: null, outcome: "correct", source_topic_label: "İPTAL" });
+  });
 });

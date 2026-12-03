@@ -126,8 +126,42 @@ export function mapPdfSubject(type: ExamType, label: string): string | null {
   return PDF_SUBJECT_ALIASES[type][key(label)] ?? null;
 }
 
-/** Konu analizindeki ders başlıkları ("Türkçe", "Matematik", "Tarih" …) */
+// AYT test grupları: PDF'deki kısa adlar ("EDE-SOS", "SOS-2", "AYT-MAT", "AYT-FEN") → grup kodu
+const AYT_GROUP_KEYS: Record<string, string> = {
+  EDESOS: "AYT_TDE_SOS1",
+  TDESOS1: "AYT_TDE_SOS1",
+  SOS1: "AYT_TDE_SOS1",
+  SOS2: "AYT_SOS2",
+  AYTMAT: "AYT_MAT",
+  MAT: "AYT_MAT",
+  AYTFEN: "AYT_FEN",
+  FEN: "AYT_FEN",
+};
+
+// Aynı ders adı iki AYT testinde geçebilir ("Tarih (EDE-SOS)" = Tarih-1, "Tarih (SOS-2)" = Tarih-2)
+const AYT_SECTION_BY_GROUP: Record<string, Record<string, string>> = {
+  AYT_TDE_SOS1: { EDEBİYAT: "AYT_EDB", TÜRKDİLİVEEDEBİYATI: "AYT_EDB", TARİH: "AYT_TAR1", COĞRAFYA: "AYT_COG1" },
+  AYT_SOS2: { TARİH: "AYT_TAR2", COĞRAFYA: "AYT_COG2", FELSEFE: "AYT_FEL", FELSEFEGRUBU: "AYT_FEL", DİNKÜLTÜRÜ: "AYT_DIN" },
+  AYT_MAT: { MATEMATİK: "AYT_MAT_M", GEOMETRİ: "AYT_GEO" },
+  AYT_FEN: { FİZİK: "AYT_FIZ", KİMYA: "AYT_KIM", BİYOLOJİ: "AYT_BIO" },
+};
+
+/** AYT test grubu kısa adı ("SOS-2", "AYT-MAT" …) → grup kodu */
+export function mapAytGroup(label: string): string | null {
+  return AYT_GROUP_KEYS[key(label)] ?? null;
+}
+
+/**
+ * Konu analizindeki ders başlıkları ("Türkçe", "Matematik", "Tarih" …). AYT karnesinde
+ * başlıklar "Ders (Grup)" biçimindedir: "Coğrafya (SOS-2)" → Coğrafya-2.
+ */
 export function mapTopicSectionSubject(type: ExamType, label: string): string | null {
+  const grouped = type === "AYT" ? label.match(/^(.+?)\s*\(([^)]+)\)\s*$/) : null;
+  if (grouped) {
+    const group = mapAytGroup(grouped[2]);
+    const hit = group ? AYT_SECTION_BY_GROUP[group]?.[key(grouped[1])] : null;
+    if (hit) return hit;
+  }
   return PDF_SUBJECT_ALIASES[type][key(label)] ?? null;
 }
 

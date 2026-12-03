@@ -99,7 +99,8 @@ export function buildConfirmPayload(args: {
         net_formula_version: NET_FORMULA_VERSION,
       })),
     questions: draft.questions.map((q) => {
-      const label = q.topic_name ?? q.source_topic_label;
+      // İptal edilen soru ("İPTAL") bir konuya bağlanmaz
+      const label = q.topic_name ?? (normalizeName(q.source_topic_label ?? "") === "iptal" ? null : q.source_topic_label);
       const match = label ? matchTopic(q.subject_code, label, topics) : null;
       return {
         subject_code: q.subject_code,
