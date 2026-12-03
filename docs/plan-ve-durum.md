@@ -37,7 +37,7 @@ MVP aşamaları 1–6 ve F0–F7: `0d9842e` … `95a202d`. Ayrıntı git geçmi�
 | 2 | Sinavza araştırması; birleşik TYT+AYT karnesi, iptal sorular; otomatik çekme | `5e94dba`, `0a2630e`, `a9288e5` |
 | 3 | Web Push, kuyruk + yeniden deneme + sessiz saatler, saat başı zamanlayıcı | `7dd6888` |
 | 4a–4c | Konu haritası + plana ekleme; boş/yanlış dengesi; süreli paylaşım bağlantısı | `b818546`, `b989f2c`, `33ee02f` |
-| 4d | Deneme ortalamasıyla kıyas (Dersler kartı, Özet satırı) | bu commit |
+| 4d | Deneme ortalamasıyla kıyas (Dersler kartı, Özet satırı) | `22f1ffe` |
 | 5 | Sistem durumu sayfası, son çalışma kaydı, dokümanlar, maliyet özeti | `662e362` |
 
 **Doğrulama:**
