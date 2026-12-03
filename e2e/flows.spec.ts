@@ -108,6 +108,23 @@ test("veli raporu PDF olarak iner", async ({ page }) => {
   expect((await res.body()).subarray(0, 5).toString()).toBe("%PDF-");
 });
 
+test("bildirim tercihleri kaydedilir", async ({ page }) => {
+  await ensureProfile(page);
+  await page.goto("/settings");
+  const card = page.locator("[data-slot=card]").filter({ has: page.getByText("Bildirimler", { exact: true }) });
+  const weekly = card.getByRole("checkbox", { name: "Haftalık özet (Pazar akşamı)" });
+  await expect(weekly).toBeChecked();
+  await weekly.uncheck();
+  await card.getByLabel("Başlangıç").fill("23:00");
+  await card.getByRole("button", { name: "Tercihleri kaydet" }).click();
+  await expect(card.getByRole("status").filter({ hasText: "Bildirim tercihleri kaydedildi." })).toBeVisible();
+
+  await page.reload();
+  await expect(weekly).not.toBeChecked();
+  await expect(card.getByLabel("Başlangıç")).toHaveValue("23:00");
+  await expect(card.getByRole("checkbox", { name: "Yeni deneme sonucu kaydedildi" })).toBeChecked();
+});
+
 test("ana sayfalar taşmaz ve ciddi erişilebilirlik hatası içermez", async ({ page }, info) => {
   await ensureProfile(page);
   for (const path of ["/", "/exams", "/analiz/konular", "/analiz/dersler", "/analiz/hedefler", "/plan", "/import", "/settings"]) {

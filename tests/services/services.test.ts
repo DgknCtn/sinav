@@ -80,6 +80,8 @@ describe("hesap verisi", () => {
     });
     await deleteAllData(ctx(fake));
     expect(fake.storageCalls.filter((c) => c.op === "remove")).toHaveLength(3);
+    // Kullanıcıya bağlı bildirim cihazları da silinir (tercih ve kuyruk profille birlikte gider)
+    expect(fake.calls.some((c) => c.table === "push_subscriptions" && c.op === "delete")).toBe(true);
     expect(fake.calls.at(-1)).toMatchObject({ table: "student_profiles", op: "delete" });
   });
 

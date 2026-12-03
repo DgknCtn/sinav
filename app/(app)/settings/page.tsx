@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { ThemeToggle } from "@/components/app/theme-toggle";
 import { ReportDownload } from "@/components/report/report-download";
 import { DeleteAllDataForm, ProfileForm } from "@/components/settings/settings-forms";
+import { NotificationSettings } from "@/components/settings/notification-settings";
 import { signOutEverywhere } from "@/lib/auth/actions";
 import { requireProfile } from "@/lib/auth/session";
 
@@ -13,9 +14,11 @@ export const metadata: Metadata = { title: "Ayarlar" };
 
 export default async function SettingsPage() {
   const { supabase, profile, email } = await requireProfile();
-  const [{ count: examCount }, { count: docCount }] = await Promise.all([
+  const [{ count: examCount }, { count: docCount }, { data: prefs }, { data: devices }] = await Promise.all([
     supabase.from("exams").select("id", { count: "exact", head: true }).eq("student_profile_id", profile.id),
     supabase.from("uploaded_documents").select("id", { count: "exact", head: true }).eq("student_profile_id", profile.id),
+    supabase.from("notification_prefs").select("events, quiet_start, quiet_end").eq("student_profile_id", profile.id).maybeSingle(),
+    supabase.from("push_subscriptions").select("id, device_label, created_at, last_success_at").order("created_at"),
   ]);
 
   return (
@@ -28,6 +31,22 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <ProfileForm profile={profile} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Bildirimler</CardTitle>
+            <CardDescription>
+              Yeni sonuç, haftalık özet ve plan hatırlatmaları telefona gelsin. Hesaba giren her aile üyesi kendi cihazında
+              açabilir. Bildirimde ad ya da numara bulunmaz; ayrıntı uygulamada açılır.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <NotificationSettings
+              prefs={prefs ?? { events: {}, quiet_start: "22:00", quiet_end: "08:00" }}
+              devices={devices ?? []}
+            />
           </CardContent>
         </Card>
 

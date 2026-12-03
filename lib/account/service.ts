@@ -55,6 +55,9 @@ export async function deleteAllData(ctx: Ctx) {
     if (removed.error) throw new Error("PDF'ler silinemedi.");
     if (files.length < STORAGE_PAGE) break;
   }
+  // Bildirim tercihleri ve kuyruğu profille birlikte silinir; cihaz abonelikleri kullanıcıya bağlı olduğundan ayrıca
+  const subs = await ctx.supabase.from("push_subscriptions").delete().eq("owner_user_id", ctx.userId);
+  if (subs.error) throw new Error("Bildirim cihazları silinemedi.");
   const { error } = await ctx.supabase.from("student_profiles").delete().eq("id", ctx.profileId);
   if (error) throw new Error("Veriler silinemedi.");
 }

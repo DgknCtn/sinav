@@ -1,9 +1,11 @@
 import "server-only";
+import { after } from "next/server";
 import { randomUUID } from "node:crypto";
 import { recomputeRecommendations } from "@/lib/analytics/recommendations";
 import type { ApiContext } from "@/lib/auth/api";
 import { namesLikelySame, parseEdesisPdf } from "@/lib/parser/edesis";
 import { checkPdfBytes, safeFilename } from "@/lib/parser/file";
+import { notifyExamSaved } from "@/lib/notify";
 import { PdfReadError } from "@/lib/parser/pdf-text";
 import { examDraftSchema, type ExamDraft, type ParseResult } from "@/lib/parser/types";
 import { hasBlockingIssues, validateDraft, type Issue } from "@/lib/parser/validate";
@@ -331,6 +333,9 @@ export async function confirmImport(
     // Öneri hesaplaması kaydı geri almaz; bir sonraki işlemde yeniden denenir.
     logError("recommendations_recompute_failed", e);
   }
+  // Bildirim yanıtı bekletmez; gönderilemezse kuyruk saat başı yeniden dener
+  const profileId = ctx.profileId;
+  after(() => notifyExamSaved(profileId, examId as string));
   return { ok: true, examId: examId as string };
 }
 

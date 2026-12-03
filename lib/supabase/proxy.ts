@@ -2,7 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabaseEnv } from "./env";
 
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/offline", "/share-target"];
+// /api/cron: oturum yok, kendi gizli anahtarını (CRON_SECRET) doğrular
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/offline", "/share-target", "/api/cron"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

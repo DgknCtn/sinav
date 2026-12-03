@@ -5,6 +5,8 @@
  *  - API ve diğer istekler: hiç önbelleğe alınmaz (veri her zaman sunucudan gelir).
  *  - Paylaşım hedefi: Android'de "Paylaş → Sınav Takip" ile gelen PDF geçici olarak
  *    saklanır ve yükleme sayfasına yönlendirilir; sayfa dosyayı alıp normal akışla yükler.
+ *  - Bildirimler: sunucudan gelen { title, body, url, tag } gösterilir; dokununca ilgili
+ *    sayfa açık bir pencerede açılır ya da yeni pencere açılır.
  */
 const VERSION = "v1";
 const STATIC = `sinav-static-${VERSION}`;
@@ -94,4 +96,35 @@ self.addEventListener("fetch", (event) => {
         .catch(async () => (await caches.match(url.pathname, { cacheName: PAGES })) || caches.match(OFFLINE_URL)),
     );
   }
+});
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || "Sınav Takip", {
+      body: data.body || "",
+      tag: data.tag,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/badge-96.png",
+      lang: "tr",
+      data: { url: typeof data.url === "string" && data.url.startsWith("/") ? data.url : "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {
+      const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+      if (win) return win.focus().then((w) => (w || win).navigate(target));
+      return self.clients.openWindow(target);
+    }),
+  );
 });
