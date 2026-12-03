@@ -106,6 +106,17 @@
   --chart-7: #6250d6;
   --chart-8: #e34948;
   --chart-ink: #23252b;
+  /* Konu ısı haritası: kaçırma oranı, tek ton (optik pembesi), açıktan koyuya; -fg yazı rengi (≥4.5:1) */
+  --heat-0: #f7eef1;
+  --heat-1: #f0c6d3;
+  --heat-2: #e07ca0;
+  --heat-3: #c24670;
+  --heat-4: #8e1f45;
+  --heat-0-fg: #23252b;
+  --heat-1-fg: #23252b;
+  --heat-2-fg: #23252b;
+  --heat-3-fg: #fbfbf9;
+  --heat-4-fg: #fbfbf9;
   --chart-neutral: #a8a7a1;
   --chart-grid: #e8e8e4;
   --radius: 0.5rem;
@@ -159,6 +170,16 @@
   --chart-7: #9085e9;
   --chart-8: #e66767;
   --chart-ink: #ecece8;
+  --heat-0: #2a2226;
+  --heat-1: #4a2736;
+  --heat-2: #7a2f4c;
+  --heat-3: #b8456d;
+  --heat-4: #eb7a9c;
+  --heat-0-fg: #fbfbf9;
+  --heat-1-fg: #fbfbf9;
+  --heat-2-fg: #fbfbf9;
+  --heat-3-fg: #fbfbf9;
+  --heat-4-fg: #23252b;
   --chart-neutral: #6f6e69;
   --chart-grid: #33353b;
   --sidebar: #1e2025;

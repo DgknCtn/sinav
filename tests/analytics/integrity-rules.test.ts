@@ -141,3 +141,24 @@ describe("sayfalı okuma", () => {
     await expect(fetchAllRows(() => Promise.resolve({ data: null, error: new Error("x") }))).rejects.toThrow("x");
   });
 });
+
+describe("konu haritası", () => {
+  it("kaçırma oranı yanlış + boştur; ölçek 5 eşit adım", async () => {
+    const { heatStep, missRate } = await import("@/lib/analytics/topics");
+    expect(missRate({ questions: 10, wrong: 3, blank: 2 })).toBe(0.5);
+    expect(missRate({ questions: 0, wrong: 0, blank: 0 })).toBe(0);
+    expect([0, 0.19, 0.2, 0.59, 0.6, 0.99, 1].map(heatStep)).toEqual([0, 0, 1, 2, 3, 4, 4]);
+  });
+
+  it("dersler müfredat sırasında, konular en çok kaçırılandan aza", async () => {
+    const { heatmapGroups } = await import("@/lib/analytics/topics");
+    const row = (topic_id: string, subject_code: string, questions: number, wrong: number) =>
+      ({ topic_id, name: topic_id, subject_code, questions, correct: questions - wrong, wrong, blank: 0, accuracy: 0, exams: 1, lastSeen: "2026-01-01", byExam: {} });
+    const groups = heatmapGroups(
+      [row("oran", "TYT_MAT_M", 10, 2), row("paragraf", "TYT_TR", 10, 1), row("problem", "TYT_MAT_M", 10, 7)],
+      ["TYT_TR", "TYT_MAT_M"],
+    );
+    expect(groups.map((g) => g.subject_code)).toEqual(["TYT_TR", "TYT_MAT_M"]);
+    expect(groups[1].topics.map((t) => [t.topic_id, t.step])).toEqual([["problem", 3], ["oran", 1]]);
+  });
+});

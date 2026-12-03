@@ -77,6 +77,34 @@ export async function fillWeekFromRecommendations(ctx: Ctx, week: string, limit 
   return picks.length;
 }
 
+/**
+ * Tek bir öneriyi haftanın planına ekler ("Plana ekle"). Öneri bekleyen durumda ve bu
+ * profilin olmalı; aynı hafta zaten plandaysa ikinci görev oluşturulmaz.
+ */
+export async function addRecommendationToWeek(ctx: Ctx, week: string, recommendationId: string) {
+  const [recs, current] = await Promise.all([listRecommendations(ctx), listWeekTasks(ctx, week)]);
+  const rec = recs.find((r) => r.id === recommendationId && r.status === "pending");
+  if (!rec) return { ok: false as const, message: "Öneri bulunamadı." };
+  if (current.some((t) => t.recommendation_id === rec.id)) return { ok: true as const, already: true };
+  const { error } = await ctx.supabase.from("study_tasks").insert({
+    student_profile_id: ctx.profileId,
+    week_start: week,
+    title: `${rec.topics?.name ?? "Konu"} — ${TYPE_LABEL[rec.recommendation_type]}`,
+    subject_code: rec.subject_code,
+    topic_id: rec.topic_id,
+    recommendation_id: rec.id,
+    sort_order: current.reduce((m, t) => Math.max(m, t.sort_order), 0) + 1,
+  });
+  if (error) return { ok: false as const, message: "Plana eklenemedi." };
+  return { ok: true as const, already: false };
+}
+
+/** Bu haftanın planındaki öneri kimlikleri ("Planda" durumunu göstermek için). */
+export async function plannedRecommendationIds(ctx: Ctx, week: string): Promise<Set<string>> {
+  const tasks = await listWeekTasks(ctx, week);
+  return new Set(tasks.map((t) => t.recommendation_id).filter((id): id is string => Boolean(id)));
+}
+
 export const manualTaskSchema = z.object({
   title: z.string().trim().min(1, "Görev adı gerekli.").max(160, "Görev adı en fazla 160 karakter olabilir."),
   subject_code: z.preprocess((v) => (v === "" ? null : v), z.string().refine((c) => SUBJECT_BY_CODE.has(c)).nullable()),

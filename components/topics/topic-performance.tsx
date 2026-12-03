@@ -1,12 +1,11 @@
-import type { TopicCell, TopicRowStats } from "@/lib/analytics/topics";
+import { heatStep, missRate, type TopicCell, type TopicRowStats } from "@/lib/analytics/topics";
+import { heatStyle } from "./topic-heatmap";
 import { formatDate } from "@/lib/domain/numbers";
 import { subjectName } from "@/lib/domain/subjects";
 
-/** Doğruluk oranı için tek tonlu (mavi) sıralı ölçek; metin her zaman koyu mürekkep. */
-const STEPS = ["#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec"];
+/** Hücre rengi konu haritasıyla aynı ölçek: kaçırma oranı (yanlış + boş), koyu pembe = çok kaçırılan. */
 function cellStyle(c: TopicCell) {
-  const ratio = c.correct / c.questions;
-  return { background: STEPS[Math.min(STEPS.length - 1, Math.floor(ratio * STEPS.length))], color: "#0b0b0b" };
+  return heatStyle(heatStep(missRate(c)));
 }
 
 type ExamCol = { id: string; date: string; name: string };
@@ -26,7 +25,7 @@ export function TopicPerformance({ rows, exams }: { rows: TopicRowStats[]; exams
               <p className="shrink-0 text-lg font-semibold tabular-nums">%{Math.round(r.accuracy)}</p>
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-              <div className="h-full rounded-full bg-primary" style={{ width: `${r.accuracy}%` }} />
+              <div className="h-full rounded-full bg-chart-ink" style={{ width: `${r.accuracy}%` }} />
             </div>
             <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
               <span className="tabular-nums">

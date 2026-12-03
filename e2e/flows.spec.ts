@@ -80,12 +80,17 @@ test("öneriden haftalık plan ve görev tamamlama", async ({ page }) => {
     expect(res.status(), await res.text()).toBe(201);
   }
   await page.goto("/analiz/konular");
-  await expect(page.getByText("Oran Orantı").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Matematik" })).toBeVisible(); // konu haritası
+  // Tek dokunuşla plana ekleme; eklenince "Planda" olur
+  await page.getByRole("button", { name: "Oran Orantı konusunu bu haftanın planına ekle" }).click();
+  await expect(page.getByRole("link", { name: "Planda" })).toBeVisible();
 
   await page.goto("/plan");
-  await page.getByRole("button", { name: "Önerilerden planla" }).first().click();
   const task = page.getByRole("checkbox", { name: /Oran Orantı/ });
   await expect(task).toBeVisible();
+  // Önerilerden doldurmak plandaki öneriyi ikinci kez eklemez
+  await page.getByRole("button", { name: "Önerilerden planla" }).first().click();
+  await expect(task).toHaveCount(1);
   await task.check();
   await expect(page.getByText(/Görev tamamlandı/)).toBeVisible();
   await expect(page.getByText("1/1 tamamlandı")).toBeVisible();

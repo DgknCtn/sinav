@@ -22,6 +22,7 @@ import { listWeekTasks } from "@/lib/plan/service";
 import { listSubjectTargets } from "@/lib/targets/service";
 import { track } from "@/lib/telemetry";
 import { listRecommendations } from "@/lib/topics/service";
+import { AddToPlanButton } from "@/components/plan/add-to-plan-button";
 
 export const metadata: Metadata = { title: "Özet" };
 
@@ -72,6 +73,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const goal = ((goals ?? []) as GoalRow[])[0];
   const progress = goal ? goalProgress(goal, all) : null;
   const pending = recs.filter((r) => r.status === "pending");
+  const planned = new Set(tasks.map((t) => t.recommendation_id).filter(Boolean));
   const charted = inRange(all, range, today);
   const recentlyAdded = [...all].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
 
@@ -160,10 +162,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-form font-mono text-sm font-bold tabular-nums">
                     {i + 1}
                   </span>
-                  <span className="min-w-0">
+                  <span className="min-w-0 flex-1">
                     <span className="block font-medium">{r.topics?.name ?? "Konu"}</span>
                     <span className="block text-xs text-muted-foreground">{subjectName(r.subject_code)}</span>
                   </span>
+                  <AddToPlanButton id={r.id} topic={r.topics?.name ?? "Konu"} inPlan={planned.has(r.id)} />
                 </li>
               ))}
             </ol>

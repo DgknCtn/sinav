@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/lib/auth/actions";
 import { requireProfile } from "@/lib/auth/session";
-import { addManualTask, deleteTask, fillWeekFromRecommendations, setTaskDone } from "./service";
+import { weekStart } from "@/lib/domain/yks-calendar";
+import { todayInIstanbul } from "@/lib/parser/validate";
+import { addManualTask, addRecommendationToWeek, deleteTask, fillWeekFromRecommendations, setTaskDone } from "./service";
 
 async function ctx() {
   const { supabase, profile } = await requireProfile();
@@ -34,4 +36,12 @@ export async function setTaskDoneAction(id: string, done: boolean) {
 export async function deleteTaskAction(id: string) {
   await deleteTask(await ctx(), z.uuid().parse(id));
   revalidatePath("/", "layout");
+}
+
+/** Öneriyi bu haftanın (Türkiye saatine göre) planına ekler. */
+export async function addRecommendationToPlanAction(recommendationId: string): Promise<{ ok: boolean; message?: string }> {
+  const r = await addRecommendationToWeek(await ctx(), weekStart(todayInIstanbul()), z.uuid().parse(recommendationId));
+  if (!r.ok) return { ok: false, message: r.message };
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

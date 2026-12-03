@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/app/empty-state";
 import { FilterBar } from "@/components/app/filter-bar";
 import { RecommendationItem, RestoreButton, type RecommendationView } from "@/components/topics/recommendation-item";
 import { TopicPerformance } from "@/components/topics/topic-performance";
+import { TopicHeatmap } from "@/components/topics/topic-heatmap";
 import { PageHeader } from "@/components/app/page-header";
 import { parseFilters } from "@/lib/analytics/filters";
 import { RECOMMENDATION_RULE_VERSION, THRESHOLD, WINDOW_EXAMS } from "@/lib/analytics/recommendations";
@@ -18,6 +19,9 @@ import { SUBJECT_BY_CODE, subjectName, subjectsFor } from "@/lib/domain/subjects
 import { track } from "@/lib/telemetry";
 import { mergeTopicsAction } from "@/lib/topics/actions";
 import { listRecommendations, loadTopicFacts, loadTopics } from "@/lib/topics/service";
+import { plannedRecommendationIds } from "@/lib/plan/service";
+import { weekStart } from "@/lib/domain/yks-calendar";
+import { todayInIstanbul } from "@/lib/parser/validate";
 
 export const metadata: Metadata = { title: "Konular" };
 
@@ -27,7 +31,12 @@ export default async function TopicsPage({ searchParams }: PageProps<"/analiz/ko
   const subject = typeof sp.subject === "string" && SUBJECT_BY_CODE.has(sp.subject) ? sp.subject : null;
   const { supabase, profile } = await requireProfile();
   const ctx = { supabase, profileId: profile.id };
-  const [facts, topics, recs] = await Promise.all([loadTopicFacts(ctx), loadTopics(ctx), listRecommendations(ctx)]);
+  const [facts, topics, recs, planned] = await Promise.all([
+    loadTopicFacts(ctx),
+    loadTopics(ctx),
+    listRecommendations(ctx),
+    plannedRecommendationIds(ctx, weekStart(todayInIstanbul())),
+  ]);
   track("recommendation_viewed", { count: recs.length });
 
   if (facts.length === 0) {
@@ -79,6 +88,7 @@ export default async function TopicsPage({ searchParams }: PageProps<"/analiz/ko
     reason: r.reason,
     priority: Number(r.effective_priority),
     status: r.status,
+    inPlan: planned.has(r.id),
   });
 
   return (
@@ -160,12 +170,27 @@ export default async function TopicsPage({ searchParams }: PageProps<"/analiz/ko
           </CardContent>
         </Card>
 
+        {table.rows.length ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Konu haritası</CardTitle>
+              <CardDescription>
+                Her kare bir konu; yüzde, o konudaki soruların ne kadarının yanlış ya da boş bırakıldığını gösterir. Koyu pembe
+                kareler önce çalışılmalı.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <TopicHeatmap rows={table.rows} subjectOrder={subjectsFor(type).map((s) => s.code)} />
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader>
             <CardTitle>Konu performansı</CardTitle>
             <CardDescription>
-              En düşük doğruluktan yükseğe. Renkli kareler son {shownExams.length} denemedeki doğruluğu gösterir; koyu mavi daha
-              yüksek doğruluk demektir.
+              En düşük doğruluktan yükseğe. Kareler son {shownExams.length} denemede konunun ne kadar kaçırıldığını gösterir; koyu
+              pembe daha çok kaçırılan demektir.
             </CardDescription>
           </CardHeader>
           <CardContent>

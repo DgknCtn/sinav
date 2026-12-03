@@ -37,6 +37,23 @@ describe("haftalık plan servisi", () => {
     expect(recUpdates).toEqual(["completed", "pending"]);
   });
 
+  it("tek öneri plana eklenir; aynı hafta tekrar eklenmez, bekleyen olmayan reddedilir", async () => {
+    const { addRecommendationToWeek } = await import("@/lib/plan/service");
+    const fake = fakeSupabase((c) => {
+      if (c.table === "study_recommendations") return { data: recs };
+      if (c.table === "study_tasks" && c.op === "select") return { data: [{ id: "x", recommendation_id: "r1", sort_order: 4 }] };
+      return { data: null };
+    });
+    const ctx = { supabase: fake.supabase, profileId };
+    expect(await addRecommendationToWeek(ctx, "2026-11-23", "r3")).toEqual({ ok: true, already: false });
+    expect(fake.calls.find((c) => c.table === "study_tasks" && c.op === "insert")?.payload).toEqual(
+      expect.objectContaining({ recommendation_id: "r3", title: "Mol — soru pratiği", week_start: "2026-11-23", sort_order: 5 }),
+    );
+    expect(await addRecommendationToWeek(ctx, "2026-11-23", "r1")).toEqual({ ok: true, already: true });
+    expect(await addRecommendationToWeek(ctx, "2026-11-23", "r2")).toMatchObject({ ok: false });
+    expect(fake.calls.filter((c) => c.op === "insert")).toHaveLength(1);
+  });
+
   it("elle görev boş başlıkla eklenmez", async () => {
     const { addManualTask } = await import("@/lib/plan/service");
     const fake = fakeSupabase();

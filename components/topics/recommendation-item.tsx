@@ -5,6 +5,7 @@ import { ArrowDownIcon, ArrowUpIcon, CheckIcon, ClockIcon, EllipsisVerticalIcon,
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AddToPlanButton } from "@/components/plan/add-to-plan-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { changeRecommendationPriorityAction, setRecommendationStatusAction } from "@/lib/topics/actions";
 import { cn } from "@/lib/utils";
@@ -19,6 +20,8 @@ export type RecommendationView = {
   reason: string;
   priority: number;
   status: "pending" | "completed" | "postponed";
+  /** Bu haftanın planında mı */
+  inPlan?: boolean;
 };
 
 /** Bekleyen öneri: ana eylem "Tamamlandı"; geri alma bildirimden yapılır. */
@@ -57,6 +60,7 @@ export function RecommendationItem({ rec, rank }: { rec: RecommendationView; ran
           <Button size="sm" onClick={() => setStatus("completed")} disabled={pending}>
             <CheckIcon aria-hidden /> Tamamlandı
           </Button>
+          <AddToPlanButton id={rec.id} topic={rec.topic} inPlan={rec.inPlan ?? false} />
           <Button size="sm" variant="outline" onClick={() => setStatus("postponed")} disabled={pending}>
             <ClockIcon aria-hidden /> Ertele
           </Button>

@@ -74,3 +74,37 @@ export function topicTable(facts: TopicFact[], names: Map<string, { name: string
     rows: [...rows.values()].sort((a, b) => a.accuracy - b.accuracy || b.questions - a.questions),
   };
 }
+
+/** Isı ölçeği adım sayısı (globals.css: --heat-0 … --heat-4). */
+export const HEAT_STEPS = 5;
+
+/** Kaçırma oranı: yanlış + boş, sorulara oranla (0–1). */
+export function missRate(c: { questions: number; wrong: number; blank: number }): number {
+  return c.questions ? (c.wrong + c.blank) / c.questions : 0;
+}
+
+/** 0–1 kaçırma oranını eşit genişlikli 5 adımdan birine yerleştirir (%0–19 → 0 … %80–100 → 4). */
+export function heatStep(rate: number): number {
+  return Math.min(HEAT_STEPS - 1, Math.max(0, Math.floor(rate * HEAT_STEPS)));
+}
+
+/**
+ * Isı haritası için konuları derse göre gruplar. Dersler verilen sırada (müfredat sırası),
+ * konular en çok kaçırılandan aza; boş dersler atlanır.
+ */
+export function heatmapGroups(rows: TopicRowStats[], subjectOrder: string[]) {
+  const bySubject = new Map<string, TopicRowStats[]>();
+  for (const r of rows) bySubject.set(r.subject_code, [...(bySubject.get(r.subject_code) ?? []), r]);
+  const rank = (code: string) => {
+    const i = subjectOrder.indexOf(code);
+    return i === -1 ? subjectOrder.length : i;
+  };
+  return [...bySubject.entries()]
+    .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
+    .map(([subject_code, list]) => ({
+      subject_code,
+      topics: list
+        .map((r) => ({ ...r, missRate: missRate(r), step: heatStep(missRate(r)) }))
+        .sort((a, b) => b.missRate - a.missRate || b.questions - a.questions),
+    }));
+}
