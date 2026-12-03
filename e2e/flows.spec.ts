@@ -174,6 +174,56 @@ test("kurum portalı bağlantısı: geçersiz kurum kodu portala gitmeden redded
   await expect(page.getByRole("heading", { name: "Onay bekleyen sonuçlar" })).toHaveCount(0);
 });
 
+test("deneme takvimi: ekle, telefon takvimine abone ol, sonuç gelince girildi, aboneliği kaldır", async ({ page, browser }) => {
+  await ensureProfile(page);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(new Date());
+  // Özet'in aile görünümünde açılması için en az bir sonuç
+  expect((await page.request.post("/api/exams", { data: { draft: tytDraft("Takvim Öncesi", "2026-10-01"), allowDuplicate: true } })).status()).toBe(201);
+  await page.goto("/plan");
+  const card = page.locator("[data-slot=card]").filter({ has: page.getByText("Deneme takvimi", { exact: true }) });
+  await card.getByLabel("Tarih").fill(today);
+  await card.getByLabel("Deneme adı").fill("E2E Takvim TYT");
+  await card.getByLabel("Saat (isteğe bağlı)").fill("10:15");
+  await card.getByRole("button", { name: "Takvime ekle" }).click();
+  await expect(card.getByText("E2E Takvim TYT")).toBeVisible();
+  await expect(card.getByText("bugün")).toBeVisible();
+
+  // Özet: sıradaki deneme
+  await page.goto("/");
+  await expect(page.getByText("Sıradaki deneme")).toBeVisible();
+
+  // Abonelik bağlantısı: takvim uygulaması oturumsuz okur
+  await page.goto("/plan");
+  await card.getByLabel("Hangi telefon? (isteğe bağlı)").fill("E2E telefonu");
+  await card.getByRole("button", { name: "Telefon takvimine ekle" }).click();
+  const webcal = await card.getByRole("link", { name: "iPhone / Mac Takvimi" }).getAttribute("href");
+  expect(webcal).toMatch(/^webcal:\/\/.+\/api\/calendar\/[A-Za-z0-9_-]{43}\.ics$/);
+  const path = new URL(webcal!.replace(/^webcal:/, "https:")).pathname;
+  const visitor = await browser.newContext();
+  const ics = await visitor.request.get(path);
+  expect(ics.status()).toBe(200);
+  expect(ics.headers()["content-type"]).toContain("text/calendar");
+  const body = await ics.text();
+  expect(body).toContain("SUMMARY:TYT denemesi · E2E Takvim TYT");
+  expect(body).toContain("BEGIN:VALARM");
+  expect(body).not.toContain("E2E Öğrenci");
+
+  // Aynı gün TYT sonucu kaydedilince "girildi"
+  const res = await page.request.post("/api/exams", { data: { draft: tytDraft("Takvim Sonucu", today), allowDuplicate: true } });
+  expect(res.status()).toBe(201);
+  await page.goto("/plan");
+  await expect(page.getByText("Sıradaki deneme")).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.getByText("Sıradaki deneme")).toHaveCount(0);
+
+  // Aboneliği kaldır → bağlantı kapanır
+  await page.goto("/plan");
+  await card.getByRole("button", { name: "E2E telefonu aboneliğini kaldır" }).click();
+  await expect(card.getByRole("button", { name: "E2E telefonu aboneliğini kaldır" })).toHaveCount(0);
+  expect((await visitor.request.get(path)).status()).toBe(404);
+  await visitor.close();
+});
+
 test("bildirim tercihleri kaydedilir", async ({ page }) => {
   await ensureProfile(page);
   await page.goto("/settings");

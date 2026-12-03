@@ -18,6 +18,7 @@ _Son güncelleme: 2026-12-03_
 | Bildirim kanalı (03.12) | Yalnızca Web Push (ücretsiz). E-posta şimdilik yok; WhatsApp ücretli servis gerektirir, onay bekler |
 | Faz 4 sırası (G4, 03.12) | Konu haritası → boş/yanlış dengesi → paylaşım bağlantısı → puan bandı → kurum ortalaması → takvim → günlük |
 | Paylaşım bağlantısı (03.12) | 1/7/30 gün (varsayılan 30), yalnızca ilk ad, her an iptal; anahtar yalnızca özetiyle saklanır |
+| Deneme takvimi (04.12) | Elle eklenir, aynı gün + türdeki sonuçla otomatik eşleşir; telefon takvimine abonelik (her telefon için ayrı, iptal edilebilir bağlantı; takvime yalnızca ad, tür, tarih gider) |
 | Kurum portalı (G2, 03.12) | Sinavza/Edesis'ten otomatik çekme; kimlik bilgisi Vault'ta, Ayarlar'dan yönetilir; sonuçlar asla onaysız kaydedilmez |
 
 ## Aşamalar
@@ -37,6 +38,7 @@ MVP aşamaları 1–6 ve F0–F7: `0d9842e` … `95a202d`. Ayrıntı git geçmi�
 | 2 | Sinavza araştırması; birleşik TYT+AYT karnesi, iptal sorular; otomatik çekme | `5e94dba`, `0a2630e`, `a9288e5` |
 | 3 | Web Push, kuyruk + yeniden deneme + sessiz saatler, saat başı zamanlayıcı | `7dd6888` |
 | 4a–4c | Konu haritası + plana ekleme; boş/yanlış dengesi; süreli paylaşım bağlantısı | `b818546`, `b989f2c`, `33ee02f` |
+| 4e | Deneme takvimi: yaklaşan denemeler, sonuçla otomatik eşleşme, telefon takvimi aboneliği (iCalendar), Özet'te sıradaki deneme | bu commit |
 | 4d | Deneme ortalamasıyla kıyas (Dersler kartı, Özet satırı) | `22f1ffe` |
 | 5 | Sistem durumu sayfası, son çalışma kaydı, dokümanlar, maliyet özeti | `662e362` |
 
@@ -87,7 +89,7 @@ MVP aşamaları 1–6 ve F0–F7: `0d9842e` … `95a202d`. Ayrıntı git geçmi�
 
 ## Sıradaki işler
 
-1. **Faz 4 kalanı:** deneme takvimi + `.ics`, çalışma günlüğü; tahmini YKS puan bandı (kullanıcı isteğiyle beklemede).
+1. **Faz 4 kalanı:** çalışma günlüğü; tahmini YKS puan bandı (kullanıcı isteğiyle beklemede).
 2. **Karne biçimleri:** Yalnızca AYT'nin girildiği karne ve EA/SÖZ öğrencisinin karnesi gelince derleme eklenmeli.
 3. **Bildirim kanalları (G3):** E-posta (Resend ücretsiz) ya da WhatsApp (ücretli), kullanıcı isterse.
 4. **Geri yükleme provası:** İlk yedekle `veri-yonetimi.md` prosedürü.

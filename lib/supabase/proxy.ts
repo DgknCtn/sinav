@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabaseEnv } from "./env";
 
-// /api/cron: oturum yok, kendi gizli anahtarını (CRON_SECRET) doğrular; /r: süreli paylaşılan rapor
-const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/offline", "/share-target", "/api/cron", "/r"];
+// /api/cron: oturum yok, kendi gizli anahtarını (CRON_SECRET) doğrular; /r: süreli paylaşılan rapor; /api/calendar: takvim aboneliği (kendi anahtarı)
+const PUBLIC_PATHS = ["/login", "/forgot-password", "/auth/confirm", "/offline", "/share-target", "/api/cron", "/r", "/api/calendar"];
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, FileDownIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CalendarDaysIcon, FileDownIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { DIRECTION_LABEL, type Momentum } from "@/lib/analytics/momentum";
 import { formatDate, formatInt, formatNet } from "@/lib/domain/numbers";
@@ -17,6 +17,8 @@ export type FamilySummaryProps = {
   plan: { done: number; total: number };
   /** Sınav kimliği → deneme ortalaması (karnedeki ORT toplamı); yoksa null */
   averages?: Record<string, number | null>;
+  /** Takvimdeki sıradaki deneme */
+  nextExam?: { name: string; type: string; dateLabel: string; days: number } | null;
 };
 
 const DIRECTION_STYLE = {
@@ -29,7 +31,7 @@ const DIRECTION_STYLE = {
  * Özetin ilk ekranı: teknik olmayan bir veli de 10 saniyede "durum nasıl?" sorusunun
  * cevabını görür. Jargon yok; "net" ilk kullanıldığı yerde açıklanır.
  */
-export function FamilySummary({ name, yks, momenta, sentence, goal, plan, averages = {} }: FamilySummaryProps) {
+export function FamilySummary({ name, yks, momenta, sentence, goal, plan, averages = {}, nextExam = null }: FamilySummaryProps) {
   const first = name.split(" ")[0];
   return (
     <section aria-labelledby="ozet-baslik" className="space-y-4">
@@ -139,6 +141,22 @@ export function FamilySummary({ name, yks, momenta, sentence, goal, plan, averag
       </div>
 
       {sentence ? <p className="text-[0.9375rem] leading-relaxed text-pretty">{sentence}</p> : null}
+
+      {nextExam ? (
+        <Link href="/plan" className="flex items-center gap-3 rounded-[10px] border bg-card px-4 py-3 text-sm">
+          <CalendarDaysIcon className="size-5 shrink-0 text-form-strong" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs text-muted-foreground">Sıradaki deneme</span>
+            <span className="block truncate font-medium">
+              {nextExam.type} · {nextExam.name}
+            </span>
+            <span className="block text-xs text-muted-foreground">{nextExam.dateLabel}</span>
+          </span>
+          <span className="shrink-0 font-bold text-form-strong">
+            {nextExam.days === 0 ? "Bugün" : nextExam.days === 1 ? "Yarın" : `${nextExam.days} gün`}
+          </span>
+        </Link>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3">
         <Link href="/analiz/hedefler" className="space-y-0.5 border-t-[1.5px] border-form pt-2">

@@ -6,6 +6,7 @@ import type { ApiContext } from "@/lib/auth/api";
 import { namesLikelySame, parseEdesisPdf } from "@/lib/parser/edesis";
 import { checkPdfBytes, safeFilename } from "@/lib/parser/file";
 import { notifyExamSaved } from "@/lib/notify";
+import { linkPlannedExam } from "@/lib/calendar/service";
 import { netsMatch } from "@/lib/domain/net";
 import { PdfReadError } from "@/lib/parser/pdf-text";
 import { examDraftSchema, type ExamDraft, type ParseResult } from "@/lib/parser/types";
@@ -341,6 +342,12 @@ export async function confirmImport(
   } catch (e) {
     // Öneri hesaplaması kaydı geri almaz; bir sonraki işlemde yeniden denenir.
     logError("recommendations_recompute_failed", e);
+  }
+  // Takvimdeki aynı gün + türdeki deneme "girildi" olarak bu sonuca bağlanır
+  if (draft.exam.exam_date && draft.exam.exam_type) {
+    await linkPlannedExam(ctx, { id: examId as string, exam_date: draft.exam.exam_date, exam_type: draft.exam.exam_type }).catch((e) =>
+      logError("planned_exam_link_failed", e),
+    );
   }
   // Bildirim yanıtı bekletmez; gönderilemezse kuyruk saat başı yeniden dener
   const profileId = ctx.profileId;

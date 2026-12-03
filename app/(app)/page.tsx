@@ -25,6 +25,8 @@ import { track } from "@/lib/telemetry";
 import { listRecommendations } from "@/lib/topics/service";
 import { AddToPlanButton } from "@/components/plan/add-to-plan-button";
 import { examAverage } from "@/lib/analytics/average";
+import { listPlannedExams } from "@/lib/calendar/service";
+import { longDate } from "@/components/plan/exam-calendar";
 import { PendingBanner } from "@/components/import/pending-imports";
 
 export const metadata: Metadata = { title: "Özet" };
@@ -46,7 +48,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const ctx = { supabase, profileId: profile.id };
   const today = todayInIstanbul();
   const range = parseRange(sp.aralik);
-  const [all, recs, targets, tasks, { data: goals }] = await Promise.all([
+  const [all, recs, targets, tasks, { data: goals }, calendar] = await Promise.all([
     loadExamsWithSubjects(supabase, profile.id),
     listRecommendations(ctx),
     listSubjectTargets(ctx),
@@ -58,7 +60,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       .eq("is_active", true)
       .order("created_at", { ascending: false })
       .limit(1),
+    listPlannedExams(ctx, today),
   ]);
+  const next = calendar.find((p) => !p.exam_id);
+  const nextExam = next
+    ? { name: next.name, type: next.exam_type, dateLabel: longDate(next.exam_date), days: daysBetween(today, next.exam_date) }
+    : null;
   track("analytics_dashboard_viewed", { exams: all.length });
 
   const yksDate = resolveYksDate(profile, today);
@@ -100,6 +107,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
 
       <FamilySummary
         averages={Object.fromEntries(all.map((e) => [e.id, examAverage(e)]))}
+        nextExam={nextExam}
         name={profile.display_name}
         yks={yks}
         momenta={momenta}

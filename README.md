@@ -41,6 +41,7 @@ TYT/AYT deneme sonuçlarını Edesis karnelerinden (PDF ya da kurum portalından
   - **Dersler:** Net ve D/Y/B eğilimleri; boş ↔ yanlış dengesi (süre yönetimi, riskli tahmin).
   - **Hedefler:** ÖSYM eşdeğerine göre mesafe.
 - **Plan:** Haftalık görevler; önerilerden ya da elle eklenir.
+- **Deneme takvimi:** Yaklaşan denemeler. Sonuç kaydedilince aynı gün ve türdeki deneme "girildi" olarak işaretlenir. Telefon takvimine abone olunabilir (iPhone/Mac, Google); takvime yalnızca ad, tür ve tarih gider.
 - **Veli raporu:** PDF olarak indirme ya da süreli, salt okunur paylaşım bağlantısı (WhatsApp'tan gönderilebilir). Bağlantıda yalnızca ilk ad görünür.
 - **Bildirimler (Web Push):** Yeni sonuç, rekor, üst üste düşüş, haftalık özet, plan hatırlatması, kurumdan yeni sonuç. Sessiz saatler var; içerik uçtan uca şifreli.
 - **Ayarlar:** Profil, tema, bildirimler, kurum portalı, veli raporu, JSON dışa aktarma, tüm verileri silme ve **Sistem durumu** sayfası.

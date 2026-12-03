@@ -7,6 +7,8 @@ import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { AddTaskForm, FillFromRecommendations } from "@/components/plan/plan-controls";
 import { TaskItem } from "@/components/plan/task-item";
+import { ExamCalendar } from "@/components/plan/exam-calendar";
+import { listCalendarFeeds, listPlannedExams } from "@/lib/calendar/service";
 import { requireProfile } from "@/lib/auth/session";
 import { subjectName, subjectsFor } from "@/lib/domain/subjects";
 import { addDays, weekStart } from "@/lib/domain/yks-calendar";
@@ -34,7 +36,12 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const raw = typeof sp.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? sp.week : thisWeek;
   const week = weekStart(raw);
   const ctx = { supabase, profileId: profile.id };
-  const [tasks, recs] = await Promise.all([listWeekTasks(ctx, week), listRecommendations(ctx)]);
+  const [tasks, recs, planned, feeds] = await Promise.all([
+    listWeekTasks(ctx, week),
+    listRecommendations(ctx),
+    listPlannedExams(ctx, addDays(today, -30)),
+    listCalendarFeeds(ctx),
+  ]);
   const pendingRecs = recs.filter((r) => r.status === "pending").length;
   const done = tasks.filter((t) => t.status === "done").length;
   const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
@@ -132,6 +139,16 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
           </Card>
         </div>
       )}
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Deneme takvimi</CardTitle>
+          <CardDescription>Yaklaşan denemeler. Sonuç kaydedilince aynı gün ve türdeki deneme &quot;girildi&quot; olarak işaretlenir.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ExamCalendar planned={planned} feeds={feeds} today={today} />
+        </CardContent>
+      </Card>
     </>
   );
 }
