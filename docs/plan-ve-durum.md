@@ -38,6 +38,7 @@ MVP aşamaları 1–6 ve F0–F7: `0d9842e` … `95a202d`. Ayrıntı git geçmi�
 | 2 | Sinavza araştırması; birleşik TYT+AYT karnesi, iptal sorular; otomatik çekme | `5e94dba`, `0a2630e`, `a9288e5` |
 | 3 | Web Push, kuyruk + yeniden deneme + sessiz saatler, saat başı zamanlayıcı | `7dd6888` |
 | 4a–4c | Konu haritası + plana ekleme; boş/yanlış dengesi; süreli paylaşım bağlantısı | `b818546`, `b989f2c`, `33ee02f` |
+| 4f | Çalışma günlüğü: gün/ders/süre/soru/doğru, haftalık özet, seri, günlük çubuklar; Özet ve haftalık bildirime eklendi | bu commit |
 | 4e | Deneme takvimi: yaklaşan denemeler, sonuçla otomatik eşleşme, telefon takvimi aboneliği (iCalendar), Özet'te sıradaki deneme | `5ab1ebb` |
 | 4d | Deneme ortalamasıyla kıyas (Dersler kartı, Özet satırı) | `22f1ffe` |
 | 5 | Sistem durumu sayfası, son çalışma kaydı, dokümanlar, maliyet özeti | `662e362` |
@@ -89,7 +90,7 @@ MVP aşamaları 1–6 ve F0–F7: `0d9842e` … `95a202d`. Ayrıntı git geçmi�
 
 ## Sıradaki işler
 
-1. **Faz 4 kalanı:** çalışma günlüğü; tahmini YKS puan bandı (kullanıcı isteğiyle beklemede).
+1. **Faz 4 kalanı:** tahmini YKS puan bandı (kullanıcı isteğiyle beklemede).
 2. **Karne biçimleri:** Yalnızca AYT'nin girildiği karne ve EA/SÖZ öğrencisinin karnesi gelince derleme eklenmeli.
 3. **Bildirim kanalları (G3):** E-posta (Resend ücretsiz) ya da WhatsApp (ücretli), kullanıcı isterse.
 4. **Geri yükleme provası:** İlk yedekle `veri-yonetimi.md` prosedürü.

@@ -75,14 +75,16 @@ export async function runScheduled(now = new Date()): Promise<DrainSummary & { s
     const week = weekStart(todayInIstanbul(now));
     for (const { id } of profiles ?? []) {
       try {
-        const [exams, { data: tasks }] = await Promise.all([
+        const [exams, { data: tasks }, { data: study }] = await Promise.all([
           loadLight(admin, id),
           admin.from("study_tasks").select("status").eq("student_profile_id", id).eq("week_start", week),
+          admin.from("study_logs").select("minutes").eq("student_profile_id", id).gte("log_date", week).lte("log_date", addDays(week, 6)),
         ]);
         const inWeek = exams.filter((e) => e.exam_date >= week && e.exam_date <= addDays(week, 6));
         const items = scheduledEvents(now, {
           exams: inWeek.sort((a, b) => a.exam_date.localeCompare(b.exam_date)),
           plan: { total: tasks?.length ?? 0, done: (tasks ?? []).filter((t) => t.status === "done").length },
+          studyMinutes: (study ?? []).reduce((a, r) => a + (r.minutes as number), 0),
         });
         await enqueue(admin, id, items);
         scheduled += items.length;

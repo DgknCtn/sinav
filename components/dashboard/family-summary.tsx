@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CalendarDaysIcon, FileDownIcon } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { DIRECTION_LABEL, type Momentum } from "@/lib/analytics/momentum";
+import { formatMinutes } from "@/lib/analytics/study-log";
 import { formatDate, formatInt, formatNet } from "@/lib/domain/numbers";
 import { genitive } from "@/lib/domain/text";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ export type FamilySummaryProps = {
   momenta: Momentum[];
   sentence: string | null;
   goal: { label: string; distance: number | null; reached: boolean } | null;
-  plan: { done: number; total: number };
+  plan: { done: number; total: number; studyMinutes?: number };
   /** Sınav kimliği → deneme ortalaması (karnedeki ORT toplamı); yoksa null */
   averages?: Record<string, number | null>;
   /** Takvimdeki sıradaki deneme */
@@ -176,6 +177,7 @@ export function FamilySummary({ name, yks, momenta, sentence, goal, plan, averag
           <span className="block font-bold">
             {plan.total ? `${plan.total} görevden ${plan.done} tanesi bitti` : "Haftayı planla"}
           </span>
+          {plan.studyMinutes ? <span className="block text-xs text-muted-foreground">{formatMinutes(plan.studyMinutes)} çalışıldı</span> : null}
         </Link>
       </div>
 

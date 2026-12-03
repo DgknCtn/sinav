@@ -1,3 +1,4 @@
+import { formatMinutes } from "@/lib/analytics/study-log";
 import { formatInt, formatNet } from "@/lib/domain/numbers";
 
 export const NOTIFY_EVENTS = [
@@ -43,12 +44,20 @@ export function dropPayload(type: string): NotifyPayload {
   };
 }
 
-export function weeklySummaryPayload(s: { exams: number; tytNet: number | null; aytNet: number | null; planDone: number; planTotal: number }): NotifyPayload {
+export function weeklySummaryPayload(s: {
+  exams: number;
+  tytNet: number | null;
+  aytNet: number | null;
+  planDone: number;
+  planTotal: number;
+  studyMinutes?: number;
+}): NotifyPayload {
   const parts: string[] = [];
   parts.push(s.exams ? `Bu hafta ${s.exams} deneme` : "Bu hafta deneme yok");
   if (s.tytNet != null) parts.push(`TYT ${formatNet(s.tytNet)}`);
   if (s.aytNet != null) parts.push(`AYT ${formatNet(s.aytNet)}`);
   if (s.planTotal) parts.push(`plan ${s.planDone}/${s.planTotal}`);
+  if (s.studyMinutes) parts.push(`çalışma ${formatMinutes(s.studyMinutes)}`);
   return { title: "Haftalık özet", body: parts.join(", ") + ".", url: "/", tag: "weekly" };
 }
 

@@ -8,6 +8,8 @@ import { PageHeader } from "@/components/app/page-header";
 import { AddTaskForm, FillFromRecommendations } from "@/components/plan/plan-controls";
 import { TaskItem } from "@/components/plan/task-item";
 import { ExamCalendar } from "@/components/plan/exam-calendar";
+import { StudyLogSection } from "@/components/plan/study-log";
+import { listStudyLogs } from "@/lib/study/service";
 import { listCalendarFeeds, listPlannedExams } from "@/lib/calendar/service";
 import { requireProfile } from "@/lib/auth/session";
 import { subjectName, subjectsFor } from "@/lib/domain/subjects";
@@ -36,11 +38,13 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const raw = typeof sp.week === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.week) ? sp.week : thisWeek;
   const week = weekStart(raw);
   const ctx = { supabase, profileId: profile.id };
-  const [tasks, recs, planned, feeds] = await Promise.all([
+  const [tasks, recs, planned, feeds, studyLogs] = await Promise.all([
     listWeekTasks(ctx, week),
     listRecommendations(ctx),
     listPlannedExams(ctx, addDays(today, -30)),
     listCalendarFeeds(ctx),
+    // Seri için haftadan biraz geriye
+    listStudyLogs(ctx, addDays(week < thisWeek ? week : thisWeek, -60)),
   ]);
   const pendingRecs = recs.filter((r) => r.status === "pending").length;
   const done = tasks.filter((t) => t.status === "done").length;
@@ -139,6 +143,16 @@ export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
           </Card>
         </div>
       )}
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Çalışma günlüğü</CardTitle>
+          <CardDescription>Günlük çalışma süresi ve çözülen sorular; haftalık özet bildirimine de eklenir.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <StudyLogSection logs={studyLogs} week={week} today={today} subjects={subjects} />
+        </CardContent>
+      </Card>
 
       <Card className="mt-6">
         <CardHeader>

@@ -66,6 +66,8 @@ function istanbulDay(now: Date) {
 export type WeekStats = {
   exams: { exam_type: string; exam_date: string; total_net: number | null }[];
   plan: { done: number; total: number };
+  /** Haftanın çalışma günlüğü toplamı (dk) */
+  studyMinutes?: number;
 };
 
 /**
@@ -90,6 +92,7 @@ export function scheduledEvents(now: Date, stats: WeekStats): Pending[] {
         aytNet: latestNet("AYT"),
         planDone: stats.plan.done,
         planTotal: stats.plan.total,
+        studyMinutes: stats.studyMinutes,
       }),
     });
   }

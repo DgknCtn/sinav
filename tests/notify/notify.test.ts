@@ -50,6 +50,9 @@ describe("zamanlanmış bildirimler (Türkiye saati)", () => {
     expect(evs[0].key).toBe("weekly-2026-11-30");
     expect(evs[0].payload.body).toBe("Bu hafta 1 deneme, TYT 70,00, plan 1/6.");
     expect(scheduledEvents(new Date("2026-12-06T15:30:00Z"), stats)).toHaveLength(0);
+    // Çalışma günlüğü varsa özete eklenir
+    const withStudy = scheduledEvents(new Date("2026-12-06T17:30:00Z"), { ...stats, studyMinutes: 380 });
+    expect(withStudy[0].payload.body).toBe("Bu hafta 1 deneme, TYT 70,00, plan 1/6, çalışma 6 sa 20 dk.");
   });
 
   it("Perşembe akşamı plan yarısından azsa hatırlatma, değilse yok", () => {

@@ -224,6 +224,37 @@ test("deneme takvimi: ekle, telefon takvimine abone ol, sonuç gelince girildi, 
   await visitor.close();
 });
 
+test("çalışma günlüğü: kaydet, tutarsız girişi reddet, özete yansısın, sil", async ({ page }) => {
+  await ensureProfile(page);
+  expect((await page.request.post("/api/exams", { data: { draft: tytDraft("Günlük Öncesi", "2026-10-01"), allowDuplicate: true } })).status()).toBe(201);
+  await page.goto("/plan");
+  const card = page.locator("[data-slot=card]").filter({ has: page.getByText("Çalışma günlüğü", { exact: true }) });
+
+  // Doğru sayısı soru sayısından fazla olamaz
+  await card.getByLabel("Dakika").fill("50");
+  await card.getByLabel("Soru").fill("20");
+  await card.getByLabel("Doğru").fill("25");
+  await card.getByRole("button", { name: "Kaydet" }).click();
+  await expect(card.getByRole("alert")).toHaveText("Doğru sayısı çözülen soru sayısından fazla olamaz.");
+
+  await card.getByLabel("Ders", { exact: true }).selectOption({ label: "TYT · Matematik (Matematik)" });
+  await card.getByLabel("Dakika").fill("80");
+  await card.getByLabel("Soru").fill("40");
+  await card.getByLabel("Doğru").fill("30");
+  await card.getByRole("button", { name: "Kaydet" }).click();
+  await expect(card.getByRole("status").filter({ hasText: "Çalışma kaydedildi." })).toBeVisible();
+  await expect(card.getByText("1 sa 20 dk").first()).toBeVisible();
+  await expect(card.getByText("%75")).toBeVisible();
+  await expect(card.getByText("1 gün")).toBeVisible();
+
+  await page.goto("/");
+  await expect(page.getByText("1 sa 20 dk çalışıldı")).toBeVisible();
+
+  await page.goto("/plan");
+  await card.getByRole("button", { name: /Matematik 1 sa 20 dk kaydını sil/ }).click();
+  await expect(card.getByRole("button", { name: /kaydını sil/ })).toHaveCount(0);
+});
+
 test("bildirim tercihleri kaydedilir", async ({ page }) => {
   await ensureProfile(page);
   await page.goto("/settings");

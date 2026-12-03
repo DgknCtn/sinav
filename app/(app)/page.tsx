@@ -26,6 +26,8 @@ import { listRecommendations } from "@/lib/topics/service";
 import { AddToPlanButton } from "@/components/plan/add-to-plan-button";
 import { examAverage } from "@/lib/analytics/average";
 import { listPlannedExams } from "@/lib/calendar/service";
+import { listStudyLogs } from "@/lib/study/service";
+import { weekStudy } from "@/lib/analytics/study-log";
 import { longDate } from "@/components/plan/exam-calendar";
 import { PendingBanner } from "@/components/import/pending-imports";
 
@@ -48,7 +50,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const ctx = { supabase, profileId: profile.id };
   const today = todayInIstanbul();
   const range = parseRange(sp.aralik);
-  const [all, recs, targets, tasks, { data: goals }, calendar] = await Promise.all([
+  const [all, recs, targets, tasks, { data: goals }, calendar, studyLogs] = await Promise.all([
     loadExamsWithSubjects(supabase, profile.id),
     listRecommendations(ctx),
     listSubjectTargets(ctx),
@@ -61,6 +63,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       .order("created_at", { ascending: false })
       .limit(1),
     listPlannedExams(ctx, today),
+    listStudyLogs(ctx, weekStart(today)),
   ]);
   const next = calendar.find((p) => !p.exam_id);
   const nextExam = next
@@ -121,7 +124,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               }
             : null
         }
-        plan={{ done: tasks.filter((t) => t.status === "done").length, total: tasks.length }}
+        plan={{ done: tasks.filter((t) => t.status === "done").length, total: tasks.length, studyMinutes: weekStudy(studyLogs, weekStart(today)).minutes }}
       />
 
       <section aria-labelledby="egilim" className="space-y-4">
