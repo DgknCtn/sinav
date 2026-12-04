@@ -44,7 +44,7 @@ jobs:
           tar -czf - backup | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" -o "sinav-yedek-$stamp.tar.gz.gpg"
           rm -rf backup
           echo "STAMP=$stamp" >> "$GITHUB_ENV"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sinav-yedek-${{ env.STAMP }}
           path: sinav-yedek-*.tar.gz.gpg
