@@ -62,11 +62,14 @@ export async function syncNowAction(): Promise<FormState> {
   const r = await syncProfileNow(createAdminClient(), profile.id);
   revalidatePath("/", "layout");
   if (!r.ok) return { error: r.message };
-  if (r.imported === 0 && r.failed === 0) return { message: "Yeni sonuç yok." };
+  if (r.imported === 0 && r.failed === 0) {
+    return { message: r.waiting ? `Yeni sonuç yok; ${r.waiting} sınavın karnesi henüz hazır değil, sonraki kontrolde tekrar bakılacak.` : "Yeni sonuç yok." };
+  }
   const parts = [];
   if (r.imported) parts.push(`${r.imported} yeni sonuç onay bekliyor`);
   if (r.failed) parts.push(`${r.failed} karne içe aktarılamadı`);
   if (r.backlog) parts.push(`${r.backlog} tanesi bir sonraki kontrolde alınacak`);
+  if (r.waiting) parts.push(`${r.waiting} sınavın karnesi henüz hazır değil`);
   return { message: `${parts.join(", ")}.` };
 }
 

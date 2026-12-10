@@ -1,5 +1,5 @@
 import "server-only";
-import { SourceAuthError, SourceError, type ExamSource, type SourceExam } from "./types";
+import { ReportNotReadyError, SourceAuthError, SourceError, type ExamSource, type SourceExam } from "./types";
 
 /**
  * Sinavza (Edesis) öğrenci portalı. Resmi API değildir; portalın kendi web arayüzünün
@@ -53,6 +53,7 @@ export function toSourceExam(e: PortalExam): SourceExam {
 export class SinavzaSource implements ExamSource {
   private token: string | null = null;
   private tenantId: number | null = null;
+  private donemId: number | null = null;
   private readonly base: string;
 
   constructor(
@@ -116,16 +117,42 @@ export class SinavzaSource implements ExamSource {
     if (!this.token) throw new SourceError("Önce giriş yapılmalı.");
     const d = await this.call<number>("/api/services/app/Donems/GetDefaultDonem");
     if (!d.body?.success || typeof d.body.result !== "number") throw new SourceError("Dönem bilgisi alınamadı.");
+    this.donemId = d.body.result;
     const l = await this.call<PortalExam[]>(`/api/services/app/OgrenciPortal/GetSinavListesi?donemId=${d.body.result}`);
     if (!l.body?.success || !Array.isArray(l.body.result)) throw new SourceError("Sınav listesi alınamadı.");
     return l.body.result.map(toSourceExam);
   }
 
+  /**
+   * Portal Aralık 2026'dan beri karne bağlantısını listede vermiyor; öğrenci panelindeki
+   * "Karne" düğmesi gibi istek üzerine üretilir. Yanıt boşsa karne henüz hazır değildir.
+   */
+  private async generateReport(exam: SourceExam): Promise<string> {
+    if (this.donemId == null) throw new SourceError("Önce sınav listesi alınmalı.");
+    const r = await this.call<string | null>("/api/services/app/SinavRapor/CreateSinavRapor", {
+      method: "POST",
+      body: JSON.stringify({
+        donemId: this.donemId,
+        sinavId: Number(exam.externalId),
+        ogrenciIds: [],
+        code: [KONU_ANALIZLI_KARNE],
+        siniflar: [],
+        viewName: "",
+        raporTuru: 3,
+        yeniRapor: false,
+      }),
+    });
+    if (!r.body?.success) throw new SourceError("Karne üretilemedi.");
+    if (!r.body.result) throw new ReportNotReadyError("Karne henüz hazır değil.");
+    return r.body.result;
+  }
+
   async fetchReport(exam: SourceExam): Promise<Uint8Array> {
-    if (!exam.reportUrl || !isAllowedReportUrl(exam.reportUrl)) throw new SourceError("Karne adresi beklenen kaynaktan değil.");
+    const url = exam.reportUrl ?? (await this.generateReport(exam));
+    if (!isAllowedReportUrl(url)) throw new SourceError("Karne adresi beklenen kaynaktan değil.");
     let res: Response;
     try {
-      res = await this.fetchImpl(exam.reportUrl, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
+      res = await this.fetchImpl(url, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" });
     } catch {
       throw new SourceError("Karne indirilemedi.");
     }

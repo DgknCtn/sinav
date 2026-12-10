@@ -19,7 +19,7 @@ _Son güncelleme: 2026-12-03_
 | Faz 4 sırası (G4, 03.12) | Konu haritası → boş/yanlış dengesi → paylaşım bağlantısı → puan bandı → kurum ortalaması → takvim → günlük |
 | Paylaşım bağlantısı (03.12) | 1/7/30 gün (varsayılan 30), yalnızca ilk ad, her an iptal; anahtar yalnızca özetiyle saklanır |
 | Deneme takvimi (04.12) | Elle eklenir, aynı gün + türdeki sonuçla otomatik eşleşir; telefon takvimine abonelik (her telefon için ayrı, iptal edilebilir bağlantı; takvime yalnızca ad, tür, tarih gider) |
-| Kurum portalı (G2, 03.12) | Sinavza/Edesis'ten otomatik çekme; kimlik bilgisi Vault'ta, Ayarlar'dan yönetilir; sonuçlar asla onaysız kaydedilmez |
+| Kurum portalı (G2, 03.12) | Sinavza/Edesis'ten otomatik çekme; kimlik bilgisi Vault'ta, Ayarlar'dan yönetilir; sonuçlar asla onaysız kaydedilmez. Kontrol günde 3 kez (12.00/16.00/20.00); karne portalın "Karne" akışıyla istek üzerine üretilir (10.12 portal değişikliği) |
 
 ## Aşamalar
 

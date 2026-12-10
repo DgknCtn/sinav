@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const { SinavzaSource, isAllowedReportUrl, toSourceExam } = await import("@/lib/sources/sinavza");
-const { SourceAuthError, SourceError } = await import("@/lib/sources/types");
+const { ReportNotReadyError, SourceAuthError, SourceError } = await import("@/lib/sources/types");
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -25,7 +25,12 @@ function portal(authStatus = 200) {
           { sinavId: 8, tarih: "2026-11-01T00:00:00", sinavAdi: "LGS", sinavTuruAdi: "LGS", toplamNet: null, raporlar: [] },
         ],
       });
-    if (u === "https://sinavzacdn.azureedge.net/b.pdf") return new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 });
+    if (u.endsWith("/SinavRapor/CreateSinavRapor")) {
+      const body = JSON.parse(String(init?.body));
+      // 7 hazır; 9 henüz değil (portal boş döner)
+      return json(200, { success: true, result: body.sinavId === 7 ? "https://sinavzacdn.azureedge.net/files/uretilen.pdf" : null });
+    }
+    if (u === "https://sinavzacdn.azureedge.net/b.pdf" || u === "https://sinavzacdn.azureedge.net/files/uretilen.pdf") return new Response(new Uint8Array([37, 80, 68, 70]), { status: 200 });
     return json(404, {});
   });
   return { fetchImpl, calls };
@@ -46,6 +51,18 @@ describe("Sinavza istemcisi", () => {
       { externalId: "8", date: "2026-11-01", name: "LGS", type: null, totalNet: null, reportUrl: null },
     ]);
     expect(Array.from(await s.fetchReport(exams[0]))).toEqual([37, 80, 68, 70]);
+  });
+
+  it("listede karne yoksa portalın 'Karne' akışıyla üretilir; hazır değilse ReportNotReadyError", async () => {
+    const p = portal();
+    const s = new SinavzaSource("ebkurs", { username: "u", password: "p" }, p.fetchImpl as never);
+    await s.login();
+    await s.listExams();
+    const bytes = await s.fetchReport({ externalId: "7", date: "2026-12-08", name: "X", type: "TYT", totalNet: 64.75, reportUrl: null });
+    expect(Array.from(bytes)).toEqual([37, 80, 68, 70]);
+    const create = p.calls.find((c) => c.url.endsWith("/SinavRapor/CreateSinavRapor"))!;
+    expect(JSON.parse(String(create.init!.body))).toMatchObject({ donemId: 42, sinavId: 7, code: [102], ogrenciIds: [], raporTuru: 3, yeniRapor: false });
+    await expect(s.fetchReport({ externalId: "9", date: "2026-12-10", name: "Y", type: "AYT", totalNet: null, reportUrl: null })).rejects.toBeInstanceOf(ReportNotReadyError);
   });
 
   it("hatalı kimlik → SourceAuthError; tek deneme", async () => {

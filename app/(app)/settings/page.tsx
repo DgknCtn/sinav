@@ -59,7 +59,7 @@ export default async function SettingsPage() {
           <CardHeader>
             <CardTitle>Kurum portalından otomatik çekme</CardTitle>
             <CardDescription>
-              Sinavza (Edesis) öğrenci hesabı bağlanırsa yeni deneme karneleri her akşam 20.00&apos;de kontrol edilir ve
+              Sinavza (Edesis) öğrenci hesabı bağlanırsa yeni deneme karneleri her gün 12.00, 16.00 ve 20.00&apos;de kontrol edilir ve
               &quot;Onay bekleyenler&quot; listesine düşer; siz kontrol edip kaydetmeden hiçbir sonuç kaydedilmez. Parola şifreli
               saklanır, uygulamada bir daha gösterilmez; bağlantıyı kaldırınca silinir.
             </CardDescription>

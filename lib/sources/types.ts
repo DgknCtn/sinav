@@ -7,7 +7,7 @@ export type SourceExam = {
   type: "TYT" | "AYT" | null;
   /** Kaynağın kendi toplam neti (PDF'ten okunanla çapraz kontrol için) */
   totalNet: number | null;
-  /** Konu analizli karne PDF'i; sonuç henüz yayımlanmadıysa null */
+  /** Listede hazır karne bağlantısı; yoksa karne istek üzerine üretilir (fetchReport) */
   reportUrl: string | null;
 };
 
@@ -23,3 +23,6 @@ export class SourceAuthError extends Error {}
 
 /** Geçici ya da beklenmeyen kaynak hatası; sonraki çalışmada yeniden denenir. */
 export class SourceError extends Error {}
+
+/** Karne henüz hazır değil (sonuç açıklanmamış): hata sayılmaz, sonraki kontrolde yeniden denenir. */
+export class ReportNotReadyError extends Error {}

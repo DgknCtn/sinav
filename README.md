@@ -22,7 +22,7 @@ TYT/AYT deneme sonuçlarını Edesis karnelerinden (PDF ya da kurum portalından
 - **İçe aktarma**
   - **Edesis karneleri:** TYT karnesi ve birleşik TYT+AYT karnesi okunur: ders analizi (D/Y/B/net/ortalama), puanlar, tüm sıralamalar, ÖSYM eşdeğerleri, geçmiş tablosu ve soru bazlı konu analizi.
   - **Okuma yöntemi:** Koordinat tabanlı; ligatür onarımı yapılır, iptal edilen sorular doğru sayılır. OCR yok, PDF üçüncü tarafa gönderilmez.
-  - **Kurum portalından otomatik çekme (Sinavza/Edesis):** Yeni karneler her akşam alınır ve "Onay bekleyen sonuçlar"a düşer.
+  - **Kurum portalından otomatik çekme (Sinavza/Edesis):** Yeni karneler günde üç kez (12.00, 16.00, 20.00) kontrol edilir ve "Onay bekleyen sonuçlar"a düşer.
   - **Paylaş menüsünden yükleme:** Android'de "Paylaş → Sınav Takip" ile PDF doğrudan yüklenir.
   - **Elle giriş** (TYT/AYT).
 - **Doğrulama:**

@@ -62,9 +62,24 @@ Kullanıcı otomatik çekmeyi ve kimlik bilgisinin Vault'ta tutulmasını onayla
   - Bağlantı hangi yoldan silinirse silinsin bir tetikleyici Vault'taki parolayı da siler.
 - **Akış (`lib/sources/`):**
   - Ayarlar'da bağlanırken bilgiler portalda bir kez doğrulanır.
-  - Saat başı tetikleyici günde bir kez (20.00) çalışır; iş kaldıysa saat başı devam eder.
+  - Saat başı tetikleyici günde üç kez (12.00, 16.00, 20.00) çalışır; iş kaldıysa saat başı devam eder. "Şimdi kontrol et" sonraki kontrol saatini engellemez.
   - Her çalışmada en fazla 4 karne işlenir. Uygulamada kayıtlı ya da onay bekleyen sınav atlanır.
   - Karne yalnızca `sinavzacdn.azureedge.net`'ten indirilir ve "Onay bekliyor" kuyruğuna düşer. Kurumun neti PDF'tekinden farklıysa uyarı eklenir.
   - "Yeni sonuç geldi" bildirimi gider; Özet ve Yeni Sınav Ekle sayfalarında "Onay bekleyen sonuçlar" listesi görünür.
   - Kimlik reddedilirse senkron durur (tekrar denenmez) ve sahibine bildirim gider.
 - **Gerçek portalla deneme (E2E test hesabı):** 13 karne 4 çalışmada alındı (her biri 6–10 sn). AYT ve TYT örnekleri inceleme ekranından kaydedildi. Ardından test hesabı temizlendi; Vault'ta parola kalmadığı doğrulandı.
+
+## Portal değişikliği (10.12.2026)
+
+Edesis portalı sınav listesindeki `raporlar` alanını boş döndürmeye başladı; karne bağlantısı listede artık yok. Öğrenci panelindeki "Karne" düğmesi karneyi istek üzerine üretiyor:
+
+```
+POST /api/services/app/SinavRapor/CreateSinavRapor
+{donemId, sinavId, code: [102], ogrenciIds: [], siniflar: [], viewName: "", raporTuru: 3, yeniRapor: false}
+→ result: karne adresi (CDN) ya da null (henüz hazır değil)
+```
+
+Senkron bu akışı kullanıyor:
+- Liste bağlantı verirse önce onu, vermezse üretilen karneyi alır.
+- Karne hazır değilse sınav hata sayılmaz, sonraki kontrolde tekrar denenir; 21 günü geçerse bırakılır.
+- Bu değişiklik yüzünden 08.12 ve 10.12 denemeleri çekilmemişti. Düzeltmeden sonra ikisi de geldi; şablonlar `edesis-tyt-v1` ve `edesis-tyt-ayt-v1`, netler portalla aynı.

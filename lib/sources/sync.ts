@@ -6,9 +6,9 @@ import { istanbulTime } from "@/lib/notify/quiet";
 import { todayInIstanbul } from "@/lib/parser/validate";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { logError } from "@/lib/telemetry";
-import { isSyncDue, planSync, type KnownExam } from "./plan";
+import { isSyncDue, planSync, reportWaitExpired, type KnownExam } from "./plan";
 import { SinavzaSource } from "./sinavza";
-import { SourceAuthError, type ExamSource } from "./types";
+import { ReportNotReadyError, SourceAuthError, type ExamSource } from "./types";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -24,7 +24,7 @@ export type Connection = {
 };
 
 export type SyncResult =
-  | { ok: true; imported: number; existing: number; backlog: number; failed: number }
+  | { ok: true; imported: number; existing: number; backlog: number; failed: number; waiting: number }
   | { ok: false; reason: "auth" | "error"; message: string };
 
 const CONNECTION_COLS = "id, student_profile_id, provider, tenancy, status, last_run_at, last_found, has_backlog";
@@ -97,6 +97,7 @@ export async function syncConnection(
   ];
   const importIds: string[] = [];
   let failed = 0;
+  let waiting = 0;
   const ctx = { supabase: admin, userId: profile.owner_user_id as string, profileId: c.student_profile_id };
   for (const e of plan.importNow) {
     try {
@@ -108,6 +109,15 @@ export async function syncConnection(
       importIds.push(r.importId);
       items.push({ connection_id: c.id, external_id: e.externalId, exam_date: e.date, exam_type: e.type, status: "imported", import_job_id: r.importId });
     } catch (err) {
+      if (err instanceof ReportNotReadyError) {
+        // Sonuç henüz açıklanmamış: kayıt bırakılmaz, sonraki kontrolde yeniden sorulur
+        if (reportWaitExpired(e.date, today)) {
+          items.push({ connection_id: c.id, external_id: e.externalId, exam_date: e.date, exam_type: e.type, status: "no_report" });
+        } else {
+          waiting++;
+        }
+        continue;
+      }
       failed++;
       logError("source_import_failed", err, { provider: c.provider });
       items.push({
@@ -138,18 +148,16 @@ export async function syncConnection(
       { event: "import_ready", key: `import-ready-${importIds[0]}`, payload: importReadyPayload(importIds) },
     ]).catch((err) => logError("source_sync_notify_failed", err));
   }
-  return { ok: true, imported: importIds.length, existing: plan.existing.length, backlog: plan.backlog, failed };
+  return { ok: true, imported: importIds.length, existing: plan.existing.length, backlog: plan.backlog, failed, waiting };
 }
 
 /** Saat başı tetikleyiciden: vadesi gelen tüm bağlantılar. Bildirimler ardından gönderilir. */
 export async function runDueSyncs(admin: Admin, now = new Date()) {
   const { data } = await admin.from("source_connections").select(CONNECTION_COLS).neq("status", "auth_failed");
-  const date = todayInIstanbul(now);
-  const hour = Number(istanbulTime(now).slice(0, 2));
+  const at = (d: Date) => ({ date: todayInIstanbul(d), hour: Number(istanbulTime(d).slice(0, 2)) });
   let ran = 0;
   for (const c of (data ?? []) as Connection[]) {
-    const lastRunDate = c.last_run_at ? todayInIstanbul(new Date(c.last_run_at)) : null;
-    if (!isSyncDue(c, { date, hour }, lastRunDate)) continue;
+    if (!isSyncDue(c, at(now), c.last_run_at ? at(new Date(c.last_run_at)) : null)) continue;
     await syncConnection(admin, c, { now });
     ran++;
   }
